@@ -15961,6 +15961,7 @@ function detectServiceTypeFromText(text: string): "Standard Cleaning" | "Deep Cl
 }
 
 const TIDYUPS_OWN_PHONE_DIGITS = new Set([
+  // Quo / OpenPhone Business Lines
   "5874169181",
   "5879007223",
   "5877422500",
@@ -15968,6 +15969,17 @@ const TIDYUPS_OWN_PHONE_DIGITS = new Set([
   "8254351299",
   "8338439877",
   "5876027792",
+  "5873860826",
+  // Twilio Front-Door Spam Shield Lines (incl. Primary GMB +1 587-206-3733)
+  "5872063733",
+  "5879063015",
+  "5878050247",
+  "8253053456",
+  "8255334317",
+  "5877130465",
+  "5877138443",
+  "8886145145",
+  "5872063277",
 ]);
 
 // Helper to parse OpenPhone / Quo transcript & AI summary into structured Cleaning Lead & Potential Job details
@@ -19650,12 +19662,33 @@ app.get("/api/twilio/spam-shield", async (req, res) => {
       }
     }
   }
+  const primaryGmbNumber = "+15872063733";
+  let primaryGmbForwardTarget = config.forwardDestinationNumber || "+15875708005";
+  if (config.lineMappings && typeof config.lineMappings === "object") {
+    for (const [inboundLine, target] of Object.entries(config.lineMappings)) {
+      if (normalizePhoneDigits(inboundLine) === "5872063733" && typeof target === "string" && target.trim()) {
+        primaryGmbForwardTarget = target.trim();
+        break;
+      }
+    }
+  }
+  const primaryGmbTwilioCalls = recentInboundCalls.filter(
+    (c: any) =>
+      c.routeSource === "TWILIO_VOICE_WEBHOOK" &&
+      (normalizePhoneDigits(c.dialedNumber || "") === "5872063733" ||
+        normalizePhoneDigits(c.shieldNumber || "") === "5872063733")
+  );
   const shieldDiagnostics = {
     twilioWebhookCallsCount,
     directQuoBypassCount,
     twilioNeverHit: twilioWebhookCallsCount === 0,
     bypassedBlockedAreaCodes: Array.from(bypassedBlockedAreaCodesSet),
     bypassedLines: Array.from(bypassedLinesSet),
+    primaryGmbNumber,
+    primaryGmbForwardTarget,
+    primaryGmbCallsCount: primaryGmbTwilioCalls.length,
+    primaryGmbLastCallAt: primaryGmbTwilioCalls[0]?.timestamp || null,
+    primaryGmbUsesPortingTarget: normalizePhoneDigits(primaryGmbForwardTarget) === "5879007223",
   };
 
   res.json({
@@ -19982,20 +20015,32 @@ app.post("/api/twilio/test-number", (req, res) => {
     }
   }
 
+  if (calledNumber && normalizePhoneDigits(forwardTarget) === normalizePhoneDigits(String(calledNumber))) {
+    forwardTarget = "+15875708005";
+  }
+
   const callerIdMode = config.callerIdMode || "caller";
   const outboundCallerIdAttr = callerIdMode === "line" && calledNumber ? ` callerId="${String(calledNumber)}"` : "";
+  const isRejectBusy = String(rejectionAction) !== "hangup";
   const twimlPreview = evaluation.isBlocked
-    ? `<?xml version="1.0" encoding="UTF-8"?>\n<Response>\n  <Pause length="1"/>\n  <Hangup/>\n</Response>`
-    : `<?xml version="1.0" encoding="UTF-8"?>\n<Response>\n  <Dial timeout="25" answerOnBridge="true"${outboundCallerIdAttr}>${forwardTarget}</Dial>\n</Response>`;
+    ? isRejectBusy
+      ? `<?xml version="1.0" encoding="UTF-8"?>\n<Response>\n  <Reject reason="busy"/>\n</Response>`
+      : `<?xml version="1.0" encoding="UTF-8"?>\n<Response>\n  <Pause length="1"/>\n  <Hangup/>\n</Response>`
+    : `<?xml version="1.0" encoding="UTF-8"?>\n<Response>\n  <Dial timeout="35" answerOnBridge="true"${outboundCallerIdAttr}>${forwardTarget}</Dial>\n</Response>`;
 
   res.json({
     success: true,
     number,
     calledNumber: calledNumber || undefined,
+    forwardTarget,
     isBlocked: evaluation.isBlocked,
     reason: evaluation.reason || "Allowed caller — passes all filter rules",
     countryCode: evaluation.countryCode || "+1",
-    action: evaluation.isBlocked ? `Terminated (<Hangup/> — prevents Sona AI fallback)` : `Forwarded to Quo / Dispatch line (${forwardTarget})`,
+    action: evaluation.isBlocked
+      ? isRejectBusy
+        ? `Rejected before answer (<Reject reason="busy"/> — $0.00 cost)`
+        : `Terminated (<Hangup/> — prevents Sona AI fallback)`
+      : `Forwarded to Quo / Dispatch line (${forwardTarget})`,
     twimlPreview,
   });
 });
@@ -20043,8 +20088,8 @@ function resolveOriginalDialedLineInfo(rawShieldDialed: string, rawForwardedFrom
       shieldFormatted: "+1 (825) 533-4317",
     },
     "5872063733": {
-      formatted: "+1 (587) 855-6865",
-      campaign: "Tidyups GMB Secondary Line",
+      formatted: "+1 (587) 206-3733",
+      campaign: "Primary GMB Front-Door Shield (Google Business Profile)",
       shieldFormatted: "+1 (587) 206-3733",
     },
     "8254351073": {
@@ -20239,6 +20284,10 @@ const handleTwilioVoiceWebhook = (req: express.Request, res: express.Response) =
     const destDigits = normalizePhoneDigits(cleanDestination);
     cleanDestination = destDigits.length === 10 ? `+1${destDigits}` : `+${destDigits}`;
   }
+  // Self-loop fail-safe: never dial back into the exact same Twilio number that just answered (e.g. during a port)
+  if (dialedDigits && normalizePhoneDigits(cleanDestination) === dialedDigits) {
+    cleanDestination = "+15875708005";
+  }
 
   // Resolve Original Public Quo Line & Campaign Name (e.g. +1 (587) 900-7223 GMB Direct)
   const lineAttribution = resolveOriginalDialedLineInfo(rawDialed, rawForwardedFrom);
@@ -20306,10 +20355,15 @@ const handleTwilioVoiceWebhook = (req: express.Request, res: express.Response) =
       saveStore(store, projectId);
     }
 
-    // CRITICAL FOR OPENPHONE FORWARDING:
-    // Answering for 1 second of silence and immediately hanging up (<Pause length="1"/><Hangup/>)
-    // ensures OpenPhone sees the forwarded call as answered & completed, killing the call completely so Sona AI never picks up.
-    const twiml = `<?xml version="1.0" encoding="UTF-8"?>
+    // Direct front-door Twilio calls (like GMB +1 587-206-3733) reject before answering at $0.00 cost.
+    // Calls forwarded from OpenPhone/Quo (ForwardedFrom present) answer for 1s and hang up so Sona AI never picks up.
+    const useZeroCostReject = !rawForwardedFrom && String(config.rejectionAction || "busy") !== "hangup";
+    const twiml = useZeroCostReject
+      ? `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Reject reason="busy"/>
+</Response>`
+      : `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
   <Pause length="1"/>
   <Hangup/>
@@ -20327,13 +20381,13 @@ const handleTwilioVoiceWebhook = (req: express.Request, res: express.Response) =
   // - "caller" (default): Omit callerId in <Dial> so Twilio sends customer's real phone number to Quo/OpenPhone
   // - "line": Force callerId to be the dialed Twilio number (in clean E.164 format with no spaces)
   const callerIdMode = config.callerIdMode || "caller";
-  const cleanDialedNumber = dialedDigits.length === 10 ? `+1${dialedDigits}` : "+18338439877";
+  const cleanDialedNumber = dialedDigits.length === 10 ? `+1${dialedDigits}` : "+15872063733";
   const callerIdAttr = callerIdMode === "line" ? ` callerId="${cleanDialedNumber}"` : "";
 
   const twiml = `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Dial timeout="25" answerOnBridge="true"${callerIdAttr}>
-    <Number statusCallback="/api/twilio/voice/call-status" statusCallbackEvent="initiated ringing answered completed">${cleanDestination}</Number>
+  <Dial timeout="35" answerOnBridge="true"${callerIdAttr}>
+    <Number statusCallback="https://app.tidyupscleaning.com/api/twilio/voice/call-status" statusCallbackEvent="initiated ringing answered completed">${cleanDestination}</Number>
   </Dial>
 </Response>`;
   return res.send(twiml);

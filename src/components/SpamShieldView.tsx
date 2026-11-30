@@ -103,6 +103,11 @@ export const SpamShieldView: React.FC<SpamShieldViewProps> = ({
     twilioNeverHit: boolean;
     bypassedBlockedAreaCodes: string[];
     bypassedLines: string[];
+    primaryGmbNumber?: string;
+    primaryGmbForwardTarget?: string;
+    primaryGmbCallsCount?: number;
+    primaryGmbLastCallAt?: string | null;
+    primaryGmbUsesPortingTarget?: boolean;
   } | null>(null);
 
   // Quick Block & Instant Search Input (Supports full phone number OR 3-digit area code)
@@ -124,11 +129,21 @@ export const SpamShieldView: React.FC<SpamShieldViewProps> = ({
   // 1-to-1 Line Router Inputs
   const [mapTwilioNumber, setMapTwilioNumber] = useState('');
   const [mapQuoNumber, setMapQuoNumber] = useState('+15875708005');
-  const [testDialedLine, setTestDialedLine] = useState('');
+  const [testDialedLine, setTestDialedLine] = useState('+15872063733');
+  const [isTestingGmbFrontDoor, setIsTestingGmbFrontDoor] = useState(false);
+  const [gmbFrontDoorTest, setGmbFrontDoorTest] = useState<{
+    cleanLead: { isBlocked: boolean; action: string; forwardTarget?: string };
+    blockedSpam: { isBlocked: boolean; action: string; reason?: string };
+  } | null>(null);
 
-  const webhookUrl = typeof window !== 'undefined'
-    ? `${window.location.origin}/api/twilio/voice`
-    : 'https://app.tidyupscleaning.com/api/twilio/voice';
+  const webhookUrl = 'https://app.tidyupscleaning.com/api/twilio/voice';
+  const gmbProfileUrl = 'https://maps.app.goo.gl/EyW8hc4kkFQ2CeVg8';
+  const primaryGmbTarget =
+    (config.lineMappings && (config.lineMappings['+15872063733'] || config.lineMappings['5872063733'])) ||
+    shieldDiagnostics?.primaryGmbForwardTarget ||
+    config.forwardDestinationNumber ||
+    '+15879007223';
+  const primaryGmbUsesPortingNumber = primaryGmbTarget.replace(/\D/g, '').endsWith('5879007223');
 
   // Fetch current config & history + merge Firestore blocked numbers
   const fetchSpamShield = async (opts?: { silent?: boolean; forceSync?: boolean }) => {
@@ -832,6 +847,41 @@ export const SpamShieldView: React.FC<SpamShieldViewProps> = ({
     setTimeout(() => setCopiedWebhook(false), 2000);
   };
 
+  const handleRunGmbFrontDoorTest = async () => {
+    setIsTestingGmbFrontDoor(true);
+    try {
+      const [cleanRes, spamRes] = await Promise.all([
+        fetch(`/api/twilio/test-number?project=${projectId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ number: '+17805550142', calledNumber: '+15872063733' }),
+        }),
+        fetch(`/api/twilio/test-number?project=${projectId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ number: '+14145550199', calledNumber: '+15872063733' }),
+        }),
+      ]);
+      const [cleanData, spamData] = await Promise.all([cleanRes.json(), spamRes.json()]);
+      setGmbFrontDoorTest({
+        cleanLead: {
+          isBlocked: Boolean(cleanData.isBlocked),
+          action: cleanData.action || `Forwarded to ${primaryGmbTarget}`,
+          forwardTarget: cleanData.forwardTarget || primaryGmbTarget,
+        },
+        blockedSpam: {
+          isBlocked: Boolean(spamData.isBlocked),
+          action: spamData.action || 'Rejected at $0.00',
+          reason: spamData.reason,
+        },
+      });
+    } catch {
+      setStatusNotice('Could not run live 587-206-3733 test right now.');
+    } finally {
+      setIsTestingGmbFrontDoor(false);
+    }
+  };
+
   return (
     <div className="flex-1 min-h-0 overflow-y-auto bg-[#0b0e14] text-slate-100 font-sans p-4 sm:p-6 lg:p-8 space-y-6 animate-fadeIn">
       {/* Top Banner & Header */}
@@ -901,6 +951,174 @@ export const SpamShieldView: React.FC<SpamShieldViewProps> = ({
           <button onClick={() => setStatusNotice(null)} className="text-emerald-400 hover:text-white font-bold p-1">✕</button>
         </div>
       )}
+
+      {/* 🛡️ FRONT OF CONSOLE: PRIMARY GMB FRONT-DOOR SHIELD (+1 587-206-3733) */}
+      <div className="p-5 sm:p-6 rounded-2xl bg-gradient-to-br from-[#121a2b] via-[#101827] to-[#0f172a] border-2 border-emerald-500/60 shadow-2xl space-y-4">
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1.5">
+            <div className="flex items-center gap-2.5 flex-wrap">
+              <span className="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/50 text-emerald-300 text-[11px] font-black uppercase tracking-wider">
+                Primary GMB Front-Door Shield
+              </span>
+              {(shieldDiagnostics?.primaryGmbCallsCount || 0) > 0 ? (
+                <span className="px-2.5 py-1 rounded-lg bg-emerald-600/30 border border-emerald-400/50 text-emerald-200 text-[11px] font-extrabold flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                  LIVE — {shieldDiagnostics?.primaryGmbCallsCount} GMB Calls Screened
+                </span>
+              ) : (
+                <span className="px-2.5 py-1 rounded-lg bg-amber-500/20 border border-amber-400/60 text-amber-200 text-[11px] font-extrabold flex items-center gap-1.5">
+                  <span className="w-2 h-2 rounded-full bg-amber-400 animate-pulse" />
+                  0 Calls Reaching Twilio Webhook Yet — Verify Twilio Console URL
+                </span>
+              )}
+            </div>
+            <div className="flex items-baseline gap-3 flex-wrap pt-0.5">
+              <a
+                href="tel:+15872063733"
+                className="text-2xl sm:text-3xl font-black font-mono text-white hover:text-emerald-300 transition-colors tracking-tight"
+              >
+                +1 (587) 206-3733
+              </a>
+              <span className="text-xs text-slate-400 font-semibold">
+                Published on Google Business Profile, Homepage Hero, Footer, Contact &amp; SEO Schema
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <a
+              href={gmbProfileUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3.5 py-2 rounded-xl bg-sky-600/20 hover:bg-sky-600/30 border border-sky-400/50 text-sky-200 text-xs font-extrabold flex items-center gap-1.5 transition-all"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Open Google Business Profile</span>
+            </a>
+            <button
+              type="button"
+              onClick={handleRunGmbFrontDoorTest}
+              disabled={isTestingGmbFrontDoor}
+              className="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black flex items-center gap-1.5 cursor-pointer shadow transition-all disabled:opacity-60"
+            >
+              <Play className="w-3.5 h-3.5" />
+              <span>{isTestingGmbFrontDoor ? 'Testing...' : 'Test 587-206-3733 Shield'}</span>
+            </button>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-3.5">
+          {/* Left: Clean Caller Destination in Quo */}
+          <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-black uppercase tracking-wider text-emerald-300">
+                Clean GMB Callers Forward To (Quo / Sona AI)
+              </span>
+              <span className="text-[11px] font-mono text-slate-400">Real Caller ID Preserved</span>
+            </div>
+            <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <select
+                value={primaryGmbTarget}
+                onChange={(e) => {
+                  const nextTarget = e.target.value;
+                  handleSaveConfig({
+                    lineMappings: {
+                      ...(config.lineMappings || {}),
+                      '+15872063733': nextTarget,
+                    },
+                  });
+                }}
+                className="flex-1 px-3 py-2 rounded-xl bg-slate-900 border border-emerald-500/50 text-emerald-200 font-mono font-bold text-xs cursor-pointer"
+              >
+                <option value="+15875708005">Quo: +1 (587) 570-8005 — Primary Dispatch (Port-Safe Recommended)</option>
+                <option value="+15874169181">Quo: +1 (587) 416-9181 — Tidyups Cleaning &amp; Jobber (Main)</option>
+                <option value="+15879007223">Quo: +1 (587) 900-7223 — Tidyups GMB Direct (Switch Before Port Completes)</option>
+                <option value="+15877422500">Quo: +1 (587) 742-2500 — Cleaning Services Ads</option>
+                <option value="+18338439877">Quo: +1 (833) 843-9877 — Toll Free TIDYUPS</option>
+                <option value="+17807185092">Direct: +1 (780) 718-5092 — Richard Direct</option>
+              </select>
+              {primaryGmbUsesPortingNumber && (
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleSaveConfig({
+                      lineMappings: {
+                        ...(config.lineMappings || {}),
+                        '+15872063733': '+15875708005',
+                      },
+                      forwardDestinationNumber: '+15875708005',
+                    })
+                  }
+                  className="px-3 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer shrink-0 transition-all"
+                >
+                  Switch to 587-570-8005
+                </button>
+              )}
+            </div>
+            {primaryGmbUsesPortingNumber ? (
+              <p className="text-[11px] text-amber-300/95 leading-relaxed">
+                <strong>Porting Heads-Up:</strong> <code className="font-mono">+15872063733</code> currently forwards into <code className="font-mono">+15879007223</code>. Once <code className="font-mono">587-900-7223</code> finishes porting out of Quo into Twilio, switch this dropdown to <strong>+1 (587) 570-8005 (Primary Dispatch)</strong> or <strong>+1 (587) 416-9181 (Main Line)</strong> so zero GMB leads drop.
+              </p>
+            ) : (
+              <p className="text-[11px] text-emerald-300/90 leading-relaxed">
+                <strong>Port-Safe Routing Active:</strong> Clean callers dialing <code className="font-mono">587-206-3733</code> pass through Spam Shield and ring <code className="font-mono">{primaryGmbTarget}</code> in Quo with 35s ring timeout &amp; real caller ID.
+              </p>
+            )}
+          </div>
+
+          {/* Right: Twilio Console Webhook Configuration */}
+          <div className="p-4 rounded-xl bg-slate-950/80 border border-slate-800 space-y-2.5">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-[11px] font-black uppercase tracking-wider text-sky-300">
+                Required Twilio Console Webhook for +1 (587) 206-3733
+              </span>
+              <span className="text-[11px] font-mono text-emerald-400">HTTP POST</span>
+            </div>
+            <div className="flex items-center gap-2">
+              <code className="flex-1 px-3 py-2 rounded-xl bg-black/60 border border-slate-700 text-emerald-300 font-mono text-xs truncate">
+                {webhookUrl}
+              </code>
+              <button
+                type="button"
+                onClick={handleCopyWebhook}
+                className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer shrink-0"
+              >
+                {copiedWebhook ? <Check className="w-3.5 h-3.5 text-emerald-400" /> : <Copy className="w-3.5 h-3.5" />}
+                <span>{copiedWebhook ? 'Copied' : 'Copy URL'}</span>
+              </button>
+            </div>
+            <p className="text-[11px] text-slate-300 leading-relaxed">
+              In <strong>Twilio Console → Phone Numbers → Manage → Active Numbers → +1 (587) 206-3733 → Voice Configuration → A call comes in</strong>, select <strong>Webhook</strong>, paste the URL above with <strong>HTTP POST</strong>, and click <strong>Save</strong>. Call <code className="font-mono text-white">587-206-3733</code> once from your cell to verify it flips to LIVE.
+            </p>
+          </div>
+        </div>
+
+        {/* Inline Live Test Results for 587-206-3733 */}
+        {gmbFrontDoorTest && (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 pt-1">
+            <div className="p-3 rounded-xl bg-emerald-950/50 border border-emerald-500/40 text-xs flex items-start gap-2.5">
+              <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-black text-emerald-200">
+                  Clean Edmonton Customer (+1 780-555-0142) ➔ ALLOWED
+                </div>
+                <div className="text-emerald-300/90 mt-0.5">{gmbFrontDoorTest.cleanLead.action}</div>
+              </div>
+            </div>
+            <div className="p-3 rounded-xl bg-rose-950/50 border border-rose-500/40 text-xs flex items-start gap-2.5">
+              <PhoneOff className="w-4 h-4 text-rose-400 shrink-0 mt-0.5" />
+              <div>
+                <div className="font-black text-rose-200">
+                  Blocked Spammer (+1 414-555-0199) ➔ {gmbFrontDoorTest.blockedSpam.isBlocked ? 'BLOCKED ($0.00)' : 'ALLOWED'}
+                </div>
+                <div className="text-rose-300/90 mt-0.5">
+                  {gmbFrontDoorTest.blockedSpam.reason || gmbFrontDoorTest.blockedSpam.action}
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* ⚠️ CRITICAL ROUTING DIAGNOSTIC: Show immediately when blocked area codes are bypassing Twilio and ringing Quo directly */}
       {shieldDiagnostics && (shieldDiagnostics.twilioNeverHit || shieldDiagnostics.bypassedBlockedAreaCodes.length > 0) && (
@@ -2343,8 +2561,13 @@ export const SpamShieldView: React.FC<SpamShieldViewProps> = ({
                   className="p-3 rounded-xl bg-slate-900/90 border border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
                 >
                   <div className="flex flex-wrap items-center gap-2.5">
-                    <span className="px-2.5 py-1 rounded-lg bg-violet-500/20 border border-violet-400/30 text-violet-200 font-mono font-bold">
-                      Twilio Shield: {twilioNum}
+                    <span className="px-2.5 py-1 rounded-lg bg-violet-500/20 border border-violet-400/30 text-violet-200 font-mono font-bold flex items-center gap-2">
+                      <span>Twilio Shield: {twilioNum}</span>
+                      {twilioNum.replace(/\D/g, '').endsWith('5872063733') && (
+                        <span className="px-1.5 py-0.5 rounded bg-emerald-500/30 border border-emerald-400/50 text-emerald-200 text-[10px] font-sans font-black">
+                          PRIMARY GMB
+                        </span>
+                      )}
                     </span>
                     <ArrowRight className="w-4 h-4 text-emerald-400 shrink-0" />
                     <select
