@@ -187,6 +187,8 @@ function parseSmartPasteText(rawText: string): PasteDraftRow[] {
       sourceTab = 'Google Leads 1';
     } else if (/\b(voice|call|quo|sona)\b/i.test(line)) {
       sourceTab = 'Quo';
+    } else if (/\b(website|site\s*1|site1|tidyupscleaning\.com|online\s*booking)\b/i.test(line)) {
+      sourceTab = 'Website Leads';
     }
 
     if (!quotedAmount) {
@@ -701,6 +703,7 @@ export const MasterLeadsAndQuotesHubView: React.FC<MasterLeadsAndQuotesHubViewPr
     });
 
     const byTab: Record<CleanSheetTabName, AdLeadItem[]> = {
+      'Website Leads': [],
       'Facebook Leads 1': [],
       'Facebook Leads 2': [],
       'Google Leads 1': [],
@@ -880,7 +883,7 @@ export const MasterLeadsAndQuotesHubView: React.FC<MasterLeadsAndQuotesHubViewPr
     {
       id: 'ALL',
       label: 'All Fresh Leads & Quotes (Last 14d)',
-      shortLabel: 'All 7 Tabs + Quotes',
+      shortLabel: 'All 8 Tabs + Quotes',
       count: categorizedMasterData.totalCount,
       bgHeader: 'from-slate-800 to-slate-900',
       badgeBg: 'bg-emerald-500 text-white',
@@ -890,6 +893,7 @@ export const MasterLeadsAndQuotesHubView: React.FC<MasterLeadsAndQuotesHubViewPr
     ...CLEAN_SHEET_TABS.map((tabName) => {
       const palette = TAB_THEME_PALETTES[tabName];
       const bgMap: Record<CleanSheetTabName, string> = {
+        'Website Leads': 'from-[#0284C7] to-[#0369A1]',
         'Facebook Leads 1': 'from-[#1877F2] to-[#1558B0]',
         'Facebook Leads 2': 'from-[#2563EB] to-[#1D4ED8]',
         'Google Leads 1': 'from-[#0F9D58] to-[#0B8043]',
@@ -1676,6 +1680,7 @@ export const MasterLeadsAndQuotesHubView: React.FC<MasterLeadsAndQuotesHubViewPr
                                 }}
                                 className="rounded-lg border border-slate-300 px-1.5 py-1 text-[11px] font-bold bg-white"
                               >
+                                <option value="Website Leads">🌐 Website Leads (Site 1)</option>
                                 <option value="Facebook Leads 1">🔵 Facebook Leads 1</option>
                                 <option value="Facebook Leads 2">🔷 Facebook Leads 2</option>
                                 <option value="Google Leads 1">🟢 Google Leads 1</option>
@@ -1927,6 +1932,7 @@ export const MasterLeadsAndQuotesHubView: React.FC<MasterLeadsAndQuotesHubViewPr
                   const rowsForTab = categorizedMasterData.byTab[tabName] || [];
                   const palette = TAB_THEME_PALETTES[tabName];
                   const headerGradientMap: Record<CleanSheetTabName, string> = {
+                    'Website Leads': 'from-[#0284C7] to-[#0369A1]',
                     'Facebook Leads 1': 'from-[#1877F2] to-[#1558B0]',
                     'Facebook Leads 2': 'from-[#2563EB] to-[#1D4ED8]',
                     'Google Leads 1': 'from-[#0F9D58] to-[#0B8043]',
@@ -1936,6 +1942,11 @@ export const MasterLeadsAndQuotesHubView: React.FC<MasterLeadsAndQuotesHubViewPr
                     'Quo': 'from-[#7C3AED] to-[#5B21B6]',
                   };
                   const rowThemeMap: Record<CleanSheetTabName, { rowBg: string; badgeClass: string; iconLabel: string }> = {
+                    'Website Leads': {
+                      rowBg: 'bg-sky-50/60 hover:bg-sky-100/70',
+                      badgeClass: 'bg-[#0284C7] text-white',
+                      iconLabel: '🌐 Website Leads',
+                    },
                     'Facebook Leads 1': {
                       rowBg: 'bg-blue-50/60 hover:bg-blue-100/70',
                       badgeClass: 'bg-[#1877F2] text-white',

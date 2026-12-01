@@ -4448,12 +4448,21 @@ function repairAndSyncStoreData(store: AppPersistentStore): boolean {
         const isFbBooking = rawNote.toLowerCase().includes("facebook") || String(q.source || "").toLowerCase().includes("facebook");
         const isGoogBooking = rawNote.toLowerCase().includes("google") || String(q.source || "").toLowerCase().includes("google");
         const isQuoQuote = rawNote.toLowerCase().includes("quo") || qNameLower.includes("sonia ai") || qNameLower.includes("realtor lekan");
+        const isWebsiteBooking =
+          isOnlineBooking ||
+          rawNote.toLowerCase().includes("website") ||
+          rawNote.toLowerCase().includes("tidyupscleaning.com") ||
+          rawNote.toLowerCase().includes("online booking") ||
+          String(q.source || "").toLowerCase().includes("website") ||
+          String(q.source || "").toLowerCase().includes("site 1");
         const resolvedTab: any = isQuoQuote
           ? "Quo"
           : isFbBooking
           ? "Facebook Leads 1"
           : isGoogBooking
           ? "Google Leads 1"
+          : isWebsiteBooking
+          ? "Website Leads"
           : "Other Ads";
         const resolvedSourceLabel: any =
           resolvedTab === "Quo"
@@ -4462,6 +4471,8 @@ function repairAndSyncStoreData(store: AppPersistentStore): boolean {
             ? "Facebook Lead"
             : resolvedTab === "Google Leads 1"
             ? "Google Lead"
+            : resolvedTab === "Website Leads"
+            ? "Website Lead (Site 1)"
             : "Other Ads";
 
         if (!existingLead) {
@@ -5854,13 +5865,14 @@ function formatEdmontonLeadTimestamp(
   };
 }
 
-// Helper: Maps any source label to one of the 7 Clean Google Sheet tabs
+// Helper: Maps any source label to one of the 8 Clean Google Sheet tabs
 function resolveCleanSheetTab(
   rawSource?: string,
   leadObj?: any
 ): {
   source: string;
   sourceTab:
+    | "Website Leads"
     | "Facebook Leads 1"
     | "Facebook Leads 2"
     | "Google Leads 1"
@@ -5870,6 +5882,9 @@ function resolveCleanSheetTab(
     | "Quo";
 } {
   const sourceTab = resolveCanonicalSheetTab(rawSource, leadObj);
+  if (sourceTab === "Website Leads") {
+    return { source: "Website Lead (Site 1)", sourceTab };
+  }
   if (sourceTab === "Facebook Leads 1" || sourceTab === "Facebook Leads 2") {
     return { source: "Facebook Lead", sourceTab };
   }
@@ -9089,6 +9104,7 @@ app.get("/api/auth/me", requireAuth, async (req: AuthRequest, res) => {
 // Clean Google Sheets Lead Hub Endpoints (FB Leads, Google Leads, Voice & Quick Quotes, Pasted Leads)
 // ─────────────────────────────────────────────────────────────────────────────
 const CLEAN_SHEET_TABS = [
+  "Website Leads",
   "Facebook Leads 1",
   "Facebook Leads 2",
   "Google Leads 1",
@@ -9373,6 +9389,9 @@ const handleInboundLeadWebhook = (forcedPlatform?: string) => (req: any, res: an
   ).trim();
 
   const isJotformPayload = Boolean(rawBody?.rawRequest || rawBody?.formID || rawBody?.submissionID);
+  const originHeader = String(req.headers?.origin || req.headers?.referer || body.originUrl || body.website || "").toLowerCase();
+  const isWebsiteWebhookPayload =
+    originHeader.includes("tidyupscleaning.com") && !originHeader.includes("facebook") && !originHeader.includes("google");
   const rawSource = String(
     queryTabHint ||
       forcedPlatform ||
@@ -9383,7 +9402,13 @@ const handleInboundLeadWebhook = (forcedPlatform?: string) => (req: any, res: an
       body.utm_source ||
       body.campaign_name ||
       body.campaignName ||
-      (isJotformPayload ? "Other Ads" : body.google_key || body.gclid || body.user_column_data ? "Google Leads 1" : "Facebook Leads 1")
+      (isJotformPayload
+        ? "Other Ads"
+        : body.google_key || body.gclid || body.user_column_data
+        ? "Google Leads 1"
+        : isWebsiteWebhookPayload
+        ? "Website Leads"
+        : "Facebook Leads 1")
   );
   const { source, sourceTab } = resolveCleanSheetTab(rawSource, body);
 
@@ -9577,6 +9602,11 @@ const handleInboundLeadWebhook = (forcedPlatform?: string) => (req: any, res: an
 };
 
 app.post("/api/leads/webhook", handleInboundLeadWebhook());
+app.post("/api/webhooks/website", handleInboundLeadWebhook("Website Leads"));
+app.post("/api/webhooks/site1", handleInboundLeadWebhook("Website Leads"));
+app.post("/api/leads/website", handleInboundLeadWebhook("Website Leads"));
+app.get("/api/webhooks/website", handleLeadWebhookVerification);
+app.get("/api/leads/website", handleLeadWebhookVerification);
 app.post("/api/webhooks/facebook", handleInboundLeadWebhook("Facebook Leads 1"));
 app.post("/api/webhooks/google", handleInboundLeadWebhook("Google Leads 1"));
 app.post("/api/webhooks/jotform", handleInboundLeadWebhook("Other Ads"));
@@ -10157,6 +10187,8 @@ async function pullLeadsFromConnectedGoogleSheets(
     // Strategy C: Public gviz CSV export across all 7 new tab names & common fallbacks
     if (!parsedViaXlsx) {
       for (const tabName of [
+        "Website Leads",
+        "Site 1 Leads",
         "Facebook Leads 1",
         "Facebook Leads 2",
         "Google Leads 1",
@@ -11463,14 +11495,14 @@ app.post("/api/public/book", async (req, res) => {
     const reqDate = preferredDate || new Date().toISOString().slice(0, 10);
     const routePathLabel = "app.tidyupscleaning.com/booking";
 
-    // Determine exact tab in the 7-tab Google Sheet (Facebook Leads 1, Facebook Leads 2, Google Leads 1, Google Leads 2, Other Ads, Facebook AI, Quo)
+    // Determine exact tab in the 8-tab Google Sheet (Website Leads, Facebook Leads 1, Facebook Leads 2, Google Leads 1, Google Leads 2, Other Ads, Facebook AI, Quo)
     const rawOriginSource = [
       adTab,
       utmSource,
       heardAbout,
       fbclid ? "Facebook Leads 1" : "",
       gclid ? "Google Leads 1" : "",
-      "Other Ads",
+      "Website Leads",
     ]
       .filter(Boolean)
       .join(" ");

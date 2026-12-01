@@ -1178,7 +1178,7 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({
               ? 'Google Leads 2'
               : heardAbout.includes('Google')
               ? 'Google Leads 1'
-              : 'Other Ads',
+              : 'Website Leads',
           utmSource:
             heardAbout.includes('Facebook') && heardAbout.includes('2')
               ? 'Facebook Leads 2'
@@ -1188,7 +1188,7 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({
               ? 'Google Leads 2'
               : heardAbout.includes('Google')
               ? 'Google Leads 1'
-              : 'app.tidyupscleaning.com/booking',
+              : 'Website Leads',
         }),
       });
 

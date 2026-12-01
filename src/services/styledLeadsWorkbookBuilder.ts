@@ -43,6 +43,26 @@ export interface TabThemePalette {
 }
 
 export const TAB_THEME_PALETTES: Record<CleanSheetTabName, TabThemePalette> = {
+  'Website Leads': {
+    tabName: 'Website Leads',
+    shortLabel: 'Website Leads',
+    subtitle: 'Site 1 Website Leads (tidyupscleaning.com & Online Booking)',
+    icon: '🌐',
+    emoji: '🌐',
+    tabColorArgb: 'FF0284C7',
+    bannerBgArgb: 'FF0F172A',
+    headerBgArgb: 'FF0284C7',
+    kpiBgArgb: 'FFE0F2FE',
+    badgeBgArgb: 'FF0284C7',
+    badgeFgArgb: 'FFFFFFFF',
+    rowEvenBgArgb: 'FFF0F9FF',
+    rowOddBgArgb: 'FFE0F2FE',
+    accentHex: '#0284C7',
+    tailwindHeaderGradient: 'from-[#0284C7] to-[#0369A1]',
+    tailwindBadge: 'bg-[#0284C7] text-white',
+    tailwindRowBg: 'bg-sky-50/70 hover:bg-sky-100/80',
+    tailwindDarkRowBg: 'border-l-4 border-l-[#0284C7] bg-sky-950/35 hover:bg-sky-900/45',
+  },
   'Facebook Leads 1': {
     tabName: 'Facebook Leads 1',
     shortLabel: 'Facebook Leads 1',
@@ -186,7 +206,8 @@ export const TAB_THEME_PALETTES: Record<CleanSheetTabName, TabThemePalette> = {
 };
 
 /**
- * Resolves any raw source string, campaign name, or legacy tab name into one of the 7 canonical tabs:
+ * Resolves any raw source string, campaign name, or legacy tab name into one of the 8 canonical tabs:
+ * - Website Leads (Site 1 — tidyupscleaning.com & direct website bookings)
  * - Facebook Leads 1
  * - Facebook Leads 2
  * - Google Leads 1
@@ -201,11 +222,30 @@ export function resolveCleanSheetTab(rawSourceOrTab?: string | any, leadObj?: an
     rawSourceOrTab = leadObj?.sourceTab || leadObj?.source || '';
   }
   const exact = String(rawSourceOrTab || leadObj?.sourceTab || '').trim();
+  const combined = `${exact} ${leadObj?.source || ''} ${leadObj?.campaignName || ''} ${leadObj?.originUrl || ''} ${leadObj?.website || ''}`.toLowerCase();
+  const leadIdLower = String(leadObj?.id || '').toLowerCase();
+
+  const isWebsiteOrigin =
+    combined.includes('website') ||
+    combined.includes('site 1') ||
+    combined.includes('site1') ||
+    combined.includes('site_1') ||
+    combined.includes('tidyupscleaning.com') ||
+    combined.includes('owner/leads') ||
+    combined.includes('online booking') ||
+    combined.includes('/booking') ||
+    combined.includes('web form') ||
+    combined.includes('website form') ||
+    leadIdLower.startsWith('lead-book-');
+
+  // If explicitly tagged as one of the canonical tabs, keep it — EXCEPT auto-promote legacy
+  // "Other Ads" website/online-booking leads into the dedicated "Website Leads" tab
   if ((CLEAN_SHEET_TABS as string[]).includes(exact)) {
+    if (exact === 'Other Ads' && isWebsiteOrigin && !leadObj?.manualTabOverride) {
+      return 'Website Leads';
+    }
     return exact as CleanSheetTabName;
   }
-
-  const combined = `${exact} ${leadObj?.source || ''} ${leadObj?.campaignName || ''}`.toLowerCase();
 
   if (
     combined.includes('facebook ai') ||
@@ -263,6 +303,10 @@ export function resolveCleanSheetTab(rawSourceOrTab?: string | any, leadObj?: an
     Boolean(leadObj?.callTranscript)
   ) {
     return 'Quo';
+  }
+
+  if (isWebsiteOrigin) {
+    return 'Website Leads';
   }
 
   return 'Other Ads';
@@ -1202,14 +1246,14 @@ export async function generateStyledLeadsWorkbookBuffer(
   styleWorksheetWithTheme(
     masterWs,
     'ALL NEW LEADS OVERVIEW (LAST 14 DAYS)',
-    'Combined view of Facebook Leads 1 & 2, Google Leads 1 & 2, Other Ads, Facebook AI, and Quo',
+    'Combined view of Website Leads (Site 1), Facebook Leads 1 & 2, Google Leads 1 & 2, Other Ads, Facebook AI, and Quo',
     'FF0F766E',
     'FFD1FAE5',
     cleanLeads,
     quotes
   );
 
-  // 2. Create each of the 7 requested tabs in exact order
+  // 2. Create each of the 8 requested tabs in exact order
   for (const tabName of CLEAN_SHEET_TABS) {
     const palette = TAB_THEME_PALETTES[tabName];
     const tabRows = cleanLeads.filter((l) => resolveCleanSheetTab(l.sourceTab, l) === tabName);

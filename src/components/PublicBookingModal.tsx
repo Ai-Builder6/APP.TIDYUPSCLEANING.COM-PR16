@@ -168,9 +168,9 @@ export const PublicBookingModal: React.FC<PublicBookingModalProps> = ({
   const detectedAdRouting = useMemo(() => {
     if (typeof window === 'undefined') {
       return {
-        defaultHeardAbout: 'Google Search / Ad',
-        adTab: 'Other Ads',
-        utmSource: 'app.tidyupscleaning.com/booking',
+        defaultHeardAbout: 'Website (tidyupscleaning.com)',
+        adTab: 'Website Leads',
+        utmSource: 'Website Leads',
         fbclid: '',
         gclid: '',
       };
@@ -246,10 +246,22 @@ export const PublicBookingModal: React.FC<PublicBookingModalProps> = ({
         gclid,
       };
     }
+    if (rawSource.includes('other')) {
+      return {
+        defaultHeardAbout: 'Other Ad / Referral',
+        adTab: 'Other Ads',
+        utmSource: rawSource || 'Other Ads',
+        fbclid,
+        gclid,
+      };
+    }
     return {
-      defaultHeardAbout: 'Website (app.tidyupscleaning.com/booking)',
-      adTab: 'Other Ads',
-      utmSource: rawSource || 'app.tidyupscleaning.com/booking',
+      defaultHeardAbout:
+        rawSource.includes('site1') || rawSource.includes('website') || ref.includes('tidyupscleaning.com')
+          ? 'Website (tidyupscleaning.com — Site 1)'
+          : 'Website (app.tidyupscleaning.com/booking)',
+      adTab: 'Website Leads',
+      utmSource: rawSource || 'Website Leads',
       fbclid,
       gclid,
     };
@@ -807,13 +819,16 @@ export const PublicBookingModal: React.FC<PublicBookingModalProps> = ({
     setErrorMsg(null);
 
     const resolvedAdTab = (() => {
-      if (detectedAdRouting.adTab !== 'Other Ads') return detectedAdRouting.adTab;
+      if (detectedAdRouting.adTab !== 'Website Leads' && detectedAdRouting.adTab !== 'Other Ads') {
+        return detectedAdRouting.adTab;
+      }
+      if (detectedAdRouting.adTab === 'Other Ads') return 'Other Ads';
       const h = heardAbout.toLowerCase();
       if (h.includes('facebook') && h.includes('2')) return 'Facebook Leads 2';
       if (h.includes('facebook') || h.includes('instagram')) return 'Facebook Leads 1';
       if (h.includes('google') && h.includes('2')) return 'Google Leads 2';
       if (h.includes('google')) return 'Google Leads 1';
-      return 'Other Ads';
+      return 'Website Leads';
     })();
 
     const bookingPayload = {
@@ -2005,6 +2020,7 @@ export const PublicBookingModal: React.FC<PublicBookingModalProps> = ({
               </span>
               <div className="flex flex-wrap items-center gap-1.5">
                 {[
+                  { key: 'web', label: '🌐 Website Leads (Site 1)', url: 'https://app.tidyupscleaning.com/booking?source=website', cls: 'bg-[#0284C7] hover:bg-sky-500 text-white' },
                   { key: 'fb1', label: '🔵 Facebook Leads 1', url: 'https://app.tidyupscleaning.com/booking?source=fb1', cls: 'bg-[#1877F2] hover:bg-blue-500 text-white' },
                   { key: 'fb2', label: '🔷 Facebook Leads 2', url: 'https://app.tidyupscleaning.com/booking?source=fb2', cls: 'bg-[#0A66C2] hover:bg-sky-500 text-white' },
                   { key: 'gg1', label: '🟢 Google Leads 1', url: 'https://app.tidyupscleaning.com/booking?source=google1', cls: 'bg-[#0F9D58] hover:bg-emerald-500 text-white' },

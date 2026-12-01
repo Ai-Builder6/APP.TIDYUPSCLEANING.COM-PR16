@@ -473,6 +473,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
   const tabCounts = useMemo(() => {
     const counts: Record<CleanSheetTab, number> = {
       ALL: leadsList.length,
+      'Website Leads': 0,
       'Facebook Leads 1': 0,
       'Facebook Leads 2': 0,
       'Google Leads 1': 0,
@@ -1511,6 +1512,16 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                   <button
                     type="button"
                     onClick={() =>
+                      handleCopyHelper('websiteBookUrl', 'https://app.tidyupscleaning.com/booking?source=website')
+                    }
+                    className="px-2 py-0.5 rounded bg-sky-500/30 hover:bg-sky-500/50 border border-sky-400/50 text-[10px] font-bold text-sky-100 cursor-pointer"
+                    title="Copy bookable link for Website Leads (Site 1) tab"
+                  >
+                    {copiedField === 'websiteBookUrl' ? 'Copied Website!' : '🌐 Copy Website Leads'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() =>
                       handleCopyHelper('fb1BookUrl', 'https://app.tidyupscleaning.com/booking?source=fb1')
                     }
                     className="px-2 py-0.5 rounded bg-blue-600/30 hover:bg-blue-600/50 border border-blue-500/40 text-[10px] font-bold text-blue-200 cursor-pointer"
@@ -1658,6 +1669,21 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
                     className="text-[10px] text-pink-400 hover:underline font-bold cursor-pointer shrink-0"
                   >
                     {copiedField === 'thank_you_url' ? 'Copied /thank-you!' : 'Copy /thank-you'}
+                  </button>
+                </div>
+                <div className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800/80">
+                  <span className="text-[10px] text-sky-300 truncate">
+                    Site 1 Website Webhook:{' '}
+                    <code className="font-mono text-sky-200">https://app.tidyupscleaning.com/api/webhooks/website</code>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      handleCopyHelper('website_webhook', 'https://app.tidyupscleaning.com/api/webhooks/website')
+                    }
+                    className="text-[10px] text-sky-300 hover:underline font-bold cursor-pointer shrink-0"
+                  >
+                    {copiedField === 'website_webhook' ? 'Copied!' : 'Copy Site 1 URL'}
                   </button>
                 </div>
               </div>
@@ -1921,8 +1947,56 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
         </div>
       </div>
 
+      {/* 🌐 Dedicated Site 1 Website Leads Banner when Website Leads tab is selected */}
+      {activeTab === 'Website Leads' && (
+        <div className="p-4 rounded-2xl bg-gradient-to-r from-[#0c2742] via-[#0e2238] to-[#0f172a] border border-sky-500/50 flex flex-col lg:flex-row lg:items-center justify-between gap-3 shadow-lg">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2 flex-wrap">
+              <span className="px-2 py-0.5 rounded-md bg-[#0284C7] text-white text-[11px] font-black uppercase tracking-wide">
+                🌐 Website Leads — Site 1
+              </span>
+              <span className="text-xs font-extrabold text-white">
+                Direct Leads from tidyupscleaning.com &amp; Online Booking Forms
+              </span>
+            </div>
+            <p className="text-[11px] text-sky-100/85 leading-relaxed">
+              Every direct website quote/booking lands cleanly in this tab (separate from Facebook Ads, Google Ads, and Quo). To automatically push leads from your Site 1 dashboard (<strong>tidyupscleaning.com/owner/leads</strong>) here, point its webhook to{' '}
+              <code className="px-1.5 py-0.5 rounded bg-black/40 text-sky-200 font-mono">
+                https://app.tidyupscleaning.com/api/webhooks/website
+              </code>{' '}
+              or send website buttons to{' '}
+              <code className="px-1.5 py-0.5 rounded bg-black/40 text-emerald-200 font-mono">
+                https://app.tidyupscleaning.com/booking?source=website
+              </code>
+              .
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <a
+              href="https://tidyupscleaning.com/owner/leads"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="px-3 py-1.5 rounded-xl bg-sky-500 hover:bg-sky-400 text-slate-950 text-xs font-black flex items-center gap-1.5 transition-all shadow"
+            >
+              <ExternalLink className="w-3.5 h-3.5" />
+              <span>Open tidyupscleaning.com/owner/leads</span>
+            </a>
+            <button
+              type="button"
+              onClick={() =>
+                handleCopyHelper('website_webhook_bar', 'https://app.tidyupscleaning.com/api/webhooks/website')
+              }
+              className="px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 border border-sky-400/50 text-sky-200 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+            >
+              <Copy className="w-3.5 h-3.5" />
+              <span>{copiedField === 'website_webhook_bar' ? 'Webhook Copied!' : 'Copy Website Webhook'}</span>
+            </button>
+          </div>
+        </div>
+      )}
+
       {/* ─────────────────────────────────────────────────────────────────────────────
-          PASTE TABLE & QUICK ADD WORKSPACE (Routes into any of the 7 New Tabs)
+          PASTE TABLE & QUICK ADD WORKSPACE (Routes into any of the 8 Tabs)
          ───────────────────────────────────────────────────────────────────────────── */}
       {showPasteBox && (
         <div className="bg-gradient-to-br from-[#141928] via-[#131724] to-[#111520] border border-emerald-500/30 rounded-3xl p-5 space-y-4 shadow-xl">
@@ -2195,8 +2269,8 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
           </div>
         </div>
 
-        {/* 8-Column Channel Legend & Live KPI Bar (Matches the 7 New Tabs + Total) */}
-        <div className="grid grid-cols-2 sm:grid-cols-4 lg:grid-cols-8 border-b border-slate-800 text-[11px] font-extrabold">
+        {/* 9-Column Channel Legend & Live KPI Bar (Matches All 8 Tabs + Total) */}
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-9 border-b border-slate-800 text-[11px] font-extrabold">
           <button
             type="button"
             onClick={() => setActiveTab('ALL')}
@@ -2204,7 +2278,7 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
               activeTab === 'ALL' ? 'ring-2 ring-inset ring-emerald-400' : ''
             }`}
           >
-            <span>📊 ALL 7 TABS: {leadsList.length}</span>
+            <span>📊 ALL 8 TABS: {leadsList.length}</span>
             <span className="text-emerald-300 font-mono">
               ${leadsList.reduce((acc, l) => acc + (Number(l.quotedAmount) || 0), 0).toFixed(0)}
             </span>
@@ -2238,10 +2312,10 @@ export const LeadsView: React.FC<LeadsViewProps> = ({
             </div>
             <div className="space-y-1.5">
               <div className="text-base sm:text-lg font-extrabold text-white">
-                ✨ Your Brand-New 7-Tab Clean Leads Table ({activeTab === 'ALL' ? 'All 7 Tabs' : activeTab}) is 100% Clean &amp; Ready!
+                ✨ Your Brand-New 8-Tab Clean Leads Table ({activeTab === 'ALL' ? 'All 8 Tabs' : activeTab}) is 100% Clean &amp; Ready!
               </div>
               <p className="text-xs text-slate-300 max-w-2xl mx-auto leading-relaxed">
-                All old leads, price-list rows, and historical data have been cleared from your active sheet so you are starting fresh from right now. Click any of your 7 tabs above (<strong>Facebook Leads 1</strong>, <strong>Facebook Leads 2</strong>, <strong>Google Leads 1</strong>, <strong>Google Leads 2</strong>, <strong>Other Ads</strong>, <strong>Facebook AI</strong>, <strong>Quo</strong>) — new incoming leads will land here automatically!
+                Click any of your 8 tabs above (<strong>Website Leads</strong>, <strong>Facebook Leads 1</strong>, <strong>Facebook Leads 2</strong>, <strong>Google Leads 1</strong>, <strong>Google Leads 2</strong>, <strong>Other Ads</strong>, <strong>Facebook AI</strong>, <strong>Quo</strong>) — new incoming leads will land in their matching tab automatically!
               </p>
             </div>
             <div className="flex flex-wrap items-center justify-center gap-2.5 pt-2">

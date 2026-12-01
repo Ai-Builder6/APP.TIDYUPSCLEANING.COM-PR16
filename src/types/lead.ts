@@ -12,6 +12,7 @@ export type LeadSource =
   | string;
 
 export type CleanSheetTabName =
+  | 'Website Leads'
   | 'Facebook Leads 1'
   | 'Facebook Leads 2'
   | 'Google Leads 1'
@@ -21,6 +22,7 @@ export type CleanSheetTabName =
   | 'Quo';
 
 export const CLEAN_SHEET_TABS: CleanSheetTabName[] = [
+  'Website Leads',
   'Facebook Leads 1',
   'Facebook Leads 2',
   'Google Leads 1',
