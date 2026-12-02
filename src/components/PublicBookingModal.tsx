@@ -186,6 +186,37 @@ export const PublicBookingModal: React.FC<PublicBookingModalProps> = ({
     const fbclid = params.get('fbclid') || '';
     const gclid = params.get('gclid') || '';
     const ref = (document.referrer || '').toLowerCase();
+    const host = (window.location.hostname || '').toLowerCase();
+
+    if (
+      host.includes('833tidyups.com') ||
+      ref.includes('833tidyups.com') ||
+      rawSource.includes('833tidyups') ||
+      rawSource.includes('833-tidyups')
+    ) {
+      return {
+        defaultHeardAbout: '833TidyUps.com (833tidyups.com/booking)',
+        adTab: '833TidyUps.com',
+        utmSource: '833tidyups.com/booking',
+        fbclid,
+        gclid,
+      };
+    }
+    if (
+      host.includes('tidyups.ca') ||
+      ref.includes('tidyups.ca') ||
+      rawSource.includes('tidyups.ca') ||
+      rawSource.includes('tidyups-ca') ||
+      rawSource.includes('tidyupsca')
+    ) {
+      return {
+        defaultHeardAbout: 'TidyUps.ca (tidyups.ca/booking)',
+        adTab: 'TidyUps.ca',
+        utmSource: 'tidyups.ca/booking',
+        fbclid,
+        gclid,
+      };
+    }
 
     if (rawSource.includes('facebook_leads_2') || rawSource.includes('fb2') || rawSource.includes('facebook 2')) {
       return {
@@ -832,6 +863,7 @@ export const PublicBookingModal: React.FC<PublicBookingModalProps> = ({
     })();
 
     const bookingPayload = {
+      bookingDomain: typeof window !== 'undefined' ? window.location.hostname : '',
       firstName: firstName.trim(),
       lastName: lastName.trim(),
       customerName: fullNameCombined,
@@ -2021,6 +2053,8 @@ export const PublicBookingModal: React.FC<PublicBookingModalProps> = ({
               <div className="flex flex-wrap items-center gap-1.5">
                 {[
                   { key: 'web', label: '🌐 Website Leads (Site 1)', url: 'https://app.tidyupscleaning.com/booking?source=website', cls: 'bg-[#0284C7] hover:bg-sky-500 text-white' },
+                  { key: 's833', label: '📞 833TidyUps.com', url: 'https://833tidyups.com/booking', cls: 'bg-[#C026D3] hover:bg-fuchsia-500 text-white' },
+                  { key: 'sca', label: '🍁 TidyUps.ca', url: 'https://tidyups.ca/booking', cls: 'bg-[#DC2626] hover:bg-red-500 text-white' },
                   { key: 'fb1', label: '🔵 Facebook Leads 1', url: 'https://app.tidyupscleaning.com/booking?source=fb1', cls: 'bg-[#1877F2] hover:bg-blue-500 text-white' },
                   { key: 'fb2', label: '🔷 Facebook Leads 2', url: 'https://app.tidyupscleaning.com/booking?source=fb2', cls: 'bg-[#0A66C2] hover:bg-sky-500 text-white' },
                   { key: 'gg1', label: '🟢 Google Leads 1', url: 'https://app.tidyupscleaning.com/booking?source=google1', cls: 'bg-[#0F9D58] hover:bg-emerald-500 text-white' },

@@ -4448,15 +4448,29 @@ function repairAndSyncStoreData(store: AppPersistentStore): boolean {
         const isFbBooking = rawNote.toLowerCase().includes("facebook") || String(q.source || "").toLowerCase().includes("facebook");
         const isGoogBooking = rawNote.toLowerCase().includes("google") || String(q.source || "").toLowerCase().includes("google");
         const isQuoQuote = rawNote.toLowerCase().includes("quo") || qNameLower.includes("sonia ai") || qNameLower.includes("realtor lekan");
+        const rawNoteLower = rawNote.toLowerCase();
+        const qSourceLower = String(q.source || "").toLowerCase();
+        const is833SiteBooking =
+          rawNoteLower.includes("833tidyups.com") ||
+          rawNoteLower.includes("833tidyups") ||
+          qSourceLower.includes("833tidyups");
+        const isTidyUpsCaBooking =
+          rawNoteLower.includes("tidyups.ca") ||
+          qSourceLower.includes("tidyups.ca") ||
+          qSourceLower.includes("tidyups-ca");
         const isWebsiteBooking =
           isOnlineBooking ||
-          rawNote.toLowerCase().includes("website") ||
-          rawNote.toLowerCase().includes("tidyupscleaning.com") ||
-          rawNote.toLowerCase().includes("online booking") ||
-          String(q.source || "").toLowerCase().includes("website") ||
-          String(q.source || "").toLowerCase().includes("site 1");
+          rawNoteLower.includes("website") ||
+          rawNoteLower.includes("tidyupscleaning.com") ||
+          rawNoteLower.includes("online booking") ||
+          qSourceLower.includes("website") ||
+          qSourceLower.includes("site 1");
         const resolvedTab: any = isQuoQuote
           ? "Quo"
+          : is833SiteBooking
+          ? "833TidyUps.com"
+          : isTidyUpsCaBooking
+          ? "TidyUps.ca"
           : isFbBooking
           ? "Facebook Leads 1"
           : isGoogBooking
@@ -4467,6 +4481,10 @@ function repairAndSyncStoreData(store: AppPersistentStore): boolean {
         const resolvedSourceLabel: any =
           resolvedTab === "Quo"
             ? "Quo Call / Voice"
+            : resolvedTab === "833TidyUps.com"
+            ? "833TidyUps.com"
+            : resolvedTab === "TidyUps.ca"
+            ? "TidyUps.ca"
             : resolvedTab === "Facebook Leads 1"
             ? "Facebook Lead"
             : resolvedTab === "Google Leads 1"
@@ -5865,7 +5883,7 @@ function formatEdmontonLeadTimestamp(
   };
 }
 
-// Helper: Maps any source label to one of the 8 Clean Google Sheet tabs
+// Helper: Maps any source label to one of the 10 Clean Google Sheet tabs
 function resolveCleanSheetTab(
   rawSource?: string,
   leadObj?: any
@@ -5873,6 +5891,8 @@ function resolveCleanSheetTab(
   source: string;
   sourceTab:
     | "Website Leads"
+    | "833TidyUps.com"
+    | "TidyUps.ca"
     | "Facebook Leads 1"
     | "Facebook Leads 2"
     | "Google Leads 1"
@@ -5882,6 +5902,12 @@ function resolveCleanSheetTab(
     | "Quo";
 } {
   const sourceTab = resolveCanonicalSheetTab(rawSource, leadObj);
+  if (sourceTab === "833TidyUps.com") {
+    return { source: "833TidyUps.com", sourceTab };
+  }
+  if (sourceTab === "TidyUps.ca") {
+    return { source: "TidyUps.ca", sourceTab };
+  }
   if (sourceTab === "Website Leads") {
     return { source: "Website Lead (Site 1)", sourceTab };
   }
@@ -9105,6 +9131,8 @@ app.get("/api/auth/me", requireAuth, async (req: AuthRequest, res) => {
 // ─────────────────────────────────────────────────────────────────────────────
 const CLEAN_SHEET_TABS = [
   "Website Leads",
+  "833TidyUps.com",
+  "TidyUps.ca",
   "Facebook Leads 1",
   "Facebook Leads 2",
   "Google Leads 1",
@@ -9390,6 +9418,8 @@ const handleInboundLeadWebhook = (forcedPlatform?: string) => (req: any, res: an
 
   const isJotformPayload = Boolean(rawBody?.rawRequest || rawBody?.formID || rawBody?.submissionID);
   const originHeader = String(req.headers?.origin || req.headers?.referer || body.originUrl || body.website || "").toLowerCase();
+  const is833WebhookPayload = originHeader.includes("833tidyups.com") || originHeader.includes("833tidyups");
+  const isTidyUpsCaWebhookPayload = originHeader.includes("tidyups.ca");
   const isWebsiteWebhookPayload =
     originHeader.includes("tidyupscleaning.com") && !originHeader.includes("facebook") && !originHeader.includes("google");
   const rawSource = String(
@@ -9402,7 +9432,11 @@ const handleInboundLeadWebhook = (forcedPlatform?: string) => (req: any, res: an
       body.utm_source ||
       body.campaign_name ||
       body.campaignName ||
-      (isJotformPayload
+      (is833WebhookPayload
+        ? "833TidyUps.com"
+        : isTidyUpsCaWebhookPayload
+        ? "TidyUps.ca"
+        : isJotformPayload
         ? "Other Ads"
         : body.google_key || body.gclid || body.user_column_data
         ? "Google Leads 1"
@@ -9607,6 +9641,12 @@ app.post("/api/webhooks/site1", handleInboundLeadWebhook("Website Leads"));
 app.post("/api/leads/website", handleInboundLeadWebhook("Website Leads"));
 app.get("/api/webhooks/website", handleLeadWebhookVerification);
 app.get("/api/leads/website", handleLeadWebhookVerification);
+app.post("/api/webhooks/833tidyups", handleInboundLeadWebhook("833TidyUps.com"));
+app.post("/api/leads/833tidyups", handleInboundLeadWebhook("833TidyUps.com"));
+app.get("/api/webhooks/833tidyups", handleLeadWebhookVerification);
+app.post("/api/webhooks/tidyups-ca", handleInboundLeadWebhook("TidyUps.ca"));
+app.post("/api/leads/tidyups-ca", handleInboundLeadWebhook("TidyUps.ca"));
+app.get("/api/webhooks/tidyups-ca", handleLeadWebhookVerification);
 app.post("/api/webhooks/facebook", handleInboundLeadWebhook("Facebook Leads 1"));
 app.post("/api/webhooks/google", handleInboundLeadWebhook("Google Leads 1"));
 app.post("/api/webhooks/jotform", handleInboundLeadWebhook("Other Ads"));
@@ -10189,6 +10229,8 @@ async function pullLeadsFromConnectedGoogleSheets(
       for (const tabName of [
         "Website Leads",
         "Site 1 Leads",
+        "833TidyUps.com",
+        "TidyUps.ca",
         "Facebook Leads 1",
         "Facebook Leads 2",
         "Google Leads 1",
@@ -11493,13 +11535,22 @@ app.post("/api/public/book", async (req, res) => {
     const depositRequired = matchedCatalog?.depositRequired || 100;
 
     const reqDate = preferredDate || new Date().toISOString().slice(0, 10);
-    const routePathLabel = "app.tidyupscleaning.com/booking";
+    const bookingOriginHint = String(
+      req.body?.bookingDomain || req.headers?.origin || req.headers?.referer || req.hostname || ""
+    ).toLowerCase();
+    const routePathLabel = bookingOriginHint.includes("833tidyups.com")
+      ? "833tidyups.com/booking"
+      : bookingOriginHint.includes("tidyups.ca")
+      ? "tidyups.ca/booking"
+      : "app.tidyupscleaning.com/booking";
 
-    // Determine exact tab in the 8-tab Google Sheet (Website Leads, Facebook Leads 1, Facebook Leads 2, Google Leads 1, Google Leads 2, Other Ads, Facebook AI, Quo)
+    // Determine exact tab in the 10-tab Google Sheet (Website Leads, 833TidyUps.com, TidyUps.ca, Facebook Leads 1, Facebook Leads 2, Google Leads 1, Google Leads 2, Other Ads, Facebook AI, Quo)
     const rawOriginSource = [
       adTab,
       utmSource,
       heardAbout,
+      bookingOriginHint.includes("833tidyups.com") ? "833TidyUps.com" : "",
+      bookingOriginHint.includes("tidyups.ca") ? "TidyUps.ca" : "",
       fbclid ? "Facebook Leads 1" : "",
       gclid ? "Google Leads 1" : "",
       "Website Leads",

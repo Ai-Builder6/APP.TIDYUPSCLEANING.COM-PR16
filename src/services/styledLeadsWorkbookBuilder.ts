@@ -63,6 +63,46 @@ export const TAB_THEME_PALETTES: Record<CleanSheetTabName, TabThemePalette> = {
     tailwindRowBg: 'bg-sky-50/70 hover:bg-sky-100/80',
     tailwindDarkRowBg: 'border-l-4 border-l-[#0284C7] bg-sky-950/35 hover:bg-sky-900/45',
   },
+  '833TidyUps.com': {
+    tabName: '833TidyUps.com',
+    shortLabel: '833TidyUps.com',
+    subtitle: '833tidyups.com/booking Toll-Free Website Leads',
+    icon: '📞',
+    emoji: '📞',
+    tabColorArgb: 'FFC026D3',
+    bannerBgArgb: 'FF0F172A',
+    headerBgArgb: 'FFC026D3',
+    kpiBgArgb: 'FFFAE8FF',
+    badgeBgArgb: 'FFC026D3',
+    badgeFgArgb: 'FFFFFFFF',
+    rowEvenBgArgb: 'FFFDF4FF',
+    rowOddBgArgb: 'FFFAE8FF',
+    accentHex: '#C026D3',
+    tailwindHeaderGradient: 'from-[#C026D3] to-[#9333EA]',
+    tailwindBadge: 'bg-[#C026D3] text-white',
+    tailwindRowBg: 'bg-fuchsia-50/70 hover:bg-fuchsia-100/80',
+    tailwindDarkRowBg: 'border-l-4 border-l-[#C026D3] bg-fuchsia-950/35 hover:bg-fuchsia-900/45',
+  },
+  'TidyUps.ca': {
+    tabName: 'TidyUps.ca',
+    shortLabel: 'TidyUps.ca',
+    subtitle: 'tidyups.ca/booking Canadian Website Leads',
+    icon: '🍁',
+    emoji: '🍁',
+    tabColorArgb: 'FFDC2626',
+    bannerBgArgb: 'FF0F172A',
+    headerBgArgb: 'FFDC2626',
+    kpiBgArgb: 'FFFEE2E2',
+    badgeBgArgb: 'FFDC2626',
+    badgeFgArgb: 'FFFFFFFF',
+    rowEvenBgArgb: 'FFFEF2F2',
+    rowOddBgArgb: 'FFFEE2E2',
+    accentHex: '#DC2626',
+    tailwindHeaderGradient: 'from-[#DC2626] to-[#B91C1C]',
+    tailwindBadge: 'bg-[#DC2626] text-white',
+    tailwindRowBg: 'bg-red-50/70 hover:bg-red-100/80',
+    tailwindDarkRowBg: 'border-l-4 border-l-[#DC2626] bg-red-950/35 hover:bg-red-900/45',
+  },
   'Facebook Leads 1': {
     tabName: 'Facebook Leads 1',
     shortLabel: 'Facebook Leads 1',
@@ -206,8 +246,10 @@ export const TAB_THEME_PALETTES: Record<CleanSheetTabName, TabThemePalette> = {
 };
 
 /**
- * Resolves any raw source string, campaign name, or legacy tab name into one of the 8 canonical tabs:
+ * Resolves any raw source string, campaign name, or legacy tab name into one of the 10 canonical tabs:
  * - Website Leads (Site 1 — tidyupscleaning.com & direct website bookings)
+ * - 833TidyUps.com (833tidyups.com/booking)
+ * - TidyUps.ca (tidyups.ca/booking)
  * - Facebook Leads 1
  * - Facebook Leads 2
  * - Google Leads 1
@@ -222,8 +264,20 @@ export function resolveCleanSheetTab(rawSourceOrTab?: string | any, leadObj?: an
     rawSourceOrTab = leadObj?.sourceTab || leadObj?.source || '';
   }
   const exact = String(rawSourceOrTab || leadObj?.sourceTab || '').trim();
-  const combined = `${exact} ${leadObj?.source || ''} ${leadObj?.campaignName || ''} ${leadObj?.originUrl || ''} ${leadObj?.website || ''}`.toLowerCase();
+  const combined = `${exact} ${leadObj?.source || ''} ${leadObj?.campaignName || ''} ${leadObj?.originUrl || ''} ${leadObj?.website || ''} ${leadObj?.notes || ''}`.toLowerCase();
   const leadIdLower = String(leadObj?.id || '').toLowerCase();
+
+  const is833SiteOrigin =
+    combined.includes('833tidyups.com') ||
+    combined.includes('833tidyups') ||
+    combined.includes('833-tidyups') ||
+    combined.includes('833_tidyups');
+
+  const isTidyUpsCaOrigin =
+    combined.includes('tidyups.ca') ||
+    combined.includes('tidyups-ca') ||
+    combined.includes('tidyups_ca') ||
+    combined.includes('tidyupsca');
 
   const isWebsiteOrigin =
     combined.includes('website') ||
@@ -239,12 +293,28 @@ export function resolveCleanSheetTab(rawSourceOrTab?: string | any, leadObj?: an
     leadIdLower.startsWith('lead-book-');
 
   // If explicitly tagged as one of the canonical tabs, keep it — EXCEPT auto-promote legacy
-  // "Other Ads" website/online-booking leads into the dedicated "Website Leads" tab
+  // "Other Ads" / generic "Website Leads" rows whose domain explicitly matches 833tidyups.com or tidyups.ca
   if ((CLEAN_SHEET_TABS as string[]).includes(exact)) {
-    if (exact === 'Other Ads' && isWebsiteOrigin && !leadObj?.manualTabOverride) {
-      return 'Website Leads';
+    if (!leadObj?.manualTabOverride) {
+      if ((exact === 'Other Ads' || exact === 'Website Leads') && is833SiteOrigin) {
+        return '833TidyUps.com';
+      }
+      if ((exact === 'Other Ads' || exact === 'Website Leads') && isTidyUpsCaOrigin) {
+        return 'TidyUps.ca';
+      }
+      if (exact === 'Other Ads' && isWebsiteOrigin) {
+        return 'Website Leads';
+      }
     }
     return exact as CleanSheetTabName;
+  }
+
+  if (is833SiteOrigin) {
+    return '833TidyUps.com';
+  }
+
+  if (isTidyUpsCaOrigin) {
+    return 'TidyUps.ca';
   }
 
   if (
@@ -1246,14 +1316,14 @@ export async function generateStyledLeadsWorkbookBuffer(
   styleWorksheetWithTheme(
     masterWs,
     'ALL NEW LEADS OVERVIEW (LAST 14 DAYS)',
-    'Combined view of Website Leads (Site 1), Facebook Leads 1 & 2, Google Leads 1 & 2, Other Ads, Facebook AI, and Quo',
+    'Combined view of Website Leads, 833TidyUps.com, TidyUps.ca, Facebook Leads 1 & 2, Google Leads 1 & 2, Other Ads, Facebook AI, and Quo',
     'FF0F766E',
     'FFD1FAE5',
     cleanLeads,
     quotes
   );
 
-  // 2. Create each of the 8 requested tabs in exact order
+  // 2. Create each of the 10 requested tabs in exact order
   for (const tabName of CLEAN_SHEET_TABS) {
     const palette = TAB_THEME_PALETTES[tabName];
     const tabRows = cleanLeads.filter((l) => resolveCleanSheetTab(l.sourceTab, l) === tabName);

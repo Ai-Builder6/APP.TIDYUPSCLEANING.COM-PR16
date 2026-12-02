@@ -1169,26 +1169,27 @@ export const CustomerPortalView: React.FC<CustomerPortalViewProps> = ({
           specialInstructions: specialInstructions.trim(),
           heardAbout,
           bookingFormVariant: 'CALCULATOR',
-          adTab:
-            heardAbout.includes('Facebook') && heardAbout.includes('2')
-              ? 'Facebook Leads 2'
-              : heardAbout.includes('Facebook') || heardAbout.includes('Instagram')
-              ? 'Facebook Leads 1'
-              : heardAbout.includes('Google') && heardAbout.includes('2')
-              ? 'Google Leads 2'
-              : heardAbout.includes('Google')
-              ? 'Google Leads 1'
-              : 'Website Leads',
-          utmSource:
-            heardAbout.includes('Facebook') && heardAbout.includes('2')
-              ? 'Facebook Leads 2'
-              : heardAbout.includes('Facebook') || heardAbout.includes('Instagram')
-              ? 'Facebook Leads 1'
-              : heardAbout.includes('Google') && heardAbout.includes('2')
-              ? 'Google Leads 2'
-              : heardAbout.includes('Google')
-              ? 'Google Leads 1'
-              : 'Website Leads',
+          bookingDomain: typeof window !== 'undefined' ? window.location.hostname : '',
+          adTab: (() => {
+            const h = typeof window !== 'undefined' ? `${window.location.hostname} ${document.referrer} ${window.location.search}`.toLowerCase() : '';
+            if (h.includes('833tidyups.com') || h.includes('833tidyups')) return '833TidyUps.com';
+            if (h.includes('tidyups.ca') || h.includes('tidyups-ca')) return 'TidyUps.ca';
+            if (heardAbout.includes('Facebook') && heardAbout.includes('2')) return 'Facebook Leads 2';
+            if (heardAbout.includes('Facebook') || heardAbout.includes('Instagram')) return 'Facebook Leads 1';
+            if (heardAbout.includes('Google') && heardAbout.includes('2')) return 'Google Leads 2';
+            if (heardAbout.includes('Google')) return 'Google Leads 1';
+            return 'Website Leads';
+          })(),
+          utmSource: (() => {
+            const h = typeof window !== 'undefined' ? `${window.location.hostname} ${document.referrer} ${window.location.search}`.toLowerCase() : '';
+            if (h.includes('833tidyups.com') || h.includes('833tidyups')) return '833tidyups.com/booking';
+            if (h.includes('tidyups.ca') || h.includes('tidyups-ca')) return 'tidyups.ca/booking';
+            if (heardAbout.includes('Facebook') && heardAbout.includes('2')) return 'Facebook Leads 2';
+            if (heardAbout.includes('Facebook') || heardAbout.includes('Instagram')) return 'Facebook Leads 1';
+            if (heardAbout.includes('Google') && heardAbout.includes('2')) return 'Google Leads 2';
+            if (heardAbout.includes('Google')) return 'Google Leads 1';
+            return 'Website Leads';
+          })(),
         }),
       });
 
