@@ -1,6 +1,6 @@
 {
   "version": 1,
-  "lastSavedAt": "2026-12-03T23:17:14.908Z",
+  "lastSavedAt": "2026-12-03T23:28:56.913Z",
   "tickets": [
     {
       "id": "Z2lkOi8vSm9iYmVyL1Zpc2l0LzIzNTc2MjY0NTI=",
@@ -9782,7 +9782,9 @@
       ],
       "source": "Facebook AI",
       "isLiveSynced": true,
-      "googleSheetUrl": "https://app.tidyupscleaning.com/clean-sheet"
+      "googleSheetUrl": "https://app.tidyupscleaning.com/clean-sheet",
+      "clientHubUri": "https://clienthub.getjobber.com/client_hubs/80aa9b22-e31a-48d1-b225-c49ad4a09d89/quotes/69823422",
+      "tax": 40.63
     },
     {
       "id": "Z2lkOi8vSm9iYmVyL1F1b3RlLzY5ODMwMDQx",
@@ -9792,8 +9794,8 @@
       "clientEmail": "djtilak2155@gmail.com",
       "serviceAddress": "suit 313, 9908 165 street, Edmonton, alberta T5P 4S3",
       "service": "1Bed 1Bath Initial Basic Cleaning",
-      "bedrooms": "1 Bedroom",
-      "bathrooms": "1 Bathroom",
+      "bedrooms": "1 Bedrooms",
+      "bathrooms": "1 Bathrooms",
       "quoteStatus": "DRAFT",
       "subtotal": 167.5,
       "taxAmount": 20.94,
@@ -9846,7 +9848,9 @@
       ],
       "source": "Facebook AI",
       "isLiveSynced": true,
-      "googleSheetUrl": "https://app.tidyupscleaning.com/clean-sheet"
+      "googleSheetUrl": "https://app.tidyupscleaning.com/clean-sheet",
+      "clientHubUri": "https://clienthub.getjobber.com/client_hubs/80aa9b22-e31a-48d1-b225-c49ad4a09d89/quotes/69830041",
+      "tax": 20.94
     },
     {
       "id": "Z2lkOi8vSm9iYmVyL1F1b3RlLzY5ODMwMDM5",
@@ -9856,8 +9860,8 @@
       "clientEmail": "Beayoung66@gmail.com",
       "serviceAddress": "Po box 2129, Lloydminster, SK S9V 1R6",
       "service": "1Bed 1Bath Initial Basic Cleaning",
-      "bedrooms": "1 Bedroom",
-      "bathrooms": "1 Bathroom",
+      "bedrooms": "1 Bedrooms",
+      "bathrooms": "1 Bathrooms",
       "quoteStatus": "DRAFT",
       "subtotal": 167.5,
       "taxAmount": 20.94,
@@ -9910,7 +9914,9 @@
       ],
       "source": "Facebook AI",
       "isLiveSynced": true,
-      "googleSheetUrl": "https://app.tidyupscleaning.com/clean-sheet"
+      "googleSheetUrl": "https://app.tidyupscleaning.com/clean-sheet",
+      "clientHubUri": "https://clienthub.getjobber.com/client_hubs/80aa9b22-e31a-48d1-b225-c49ad4a09d89/quotes/69830039",
+      "tax": 20.94
     },
     {
       "id": "Z2lkOi8vSm9iYmVyL1F1b3RlLzY5ODMwMDM1",
@@ -9974,7 +9980,9 @@
       ],
       "source": "Facebook AI",
       "isLiveSynced": true,
-      "googleSheetUrl": "https://app.tidyupscleaning.com/clean-sheet"
+      "googleSheetUrl": "https://app.tidyupscleaning.com/clean-sheet",
+      "clientHubUri": "https://clienthub.getjobber.com/client_hubs/80aa9b22-e31a-48d1-b225-c49ad4a09d89/quotes/69830035",
+      "tax": 40.63
     },
     {
       "id": "Z2lkOi8vSm9iYmVyL1F1b3RlLzY5ODMwMDMw",
@@ -10038,7 +10046,9 @@
       ],
       "source": "Facebook AI",
       "isLiveSynced": true,
-      "googleSheetUrl": "https://app.tidyupscleaning.com/clean-sheet"
+      "googleSheetUrl": "https://app.tidyupscleaning.com/clean-sheet",
+      "clientHubUri": "https://clienthub.getjobber.com/client_hubs/80aa9b22-e31a-48d1-b225-c49ad4a09d89/quotes/69830030",
+      "tax": 40.63
     },
     {
       "id": "Z2lkOi8vSm9iYmVyL1F1b3RlLzY5ODMwMDI2",
@@ -10102,7 +10112,9 @@
       ],
       "source": "Facebook AI",
       "isLiveSynced": true,
-      "googleSheetUrl": "https://app.tidyupscleaning.com/clean-sheet"
+      "googleSheetUrl": "https://app.tidyupscleaning.com/clean-sheet",
+      "clientHubUri": "https://clienthub.getjobber.com/client_hubs/80aa9b22-e31a-48d1-b225-c49ad4a09d89/quotes/69830026",
+      "tax": 40.63
     },
     {
       "id": "Z2lkOi8vSm9iYmVyL1F1b3RlLzY5ODMwMDI0",
@@ -10166,7 +10178,9 @@
       ],
       "source": "Facebook AI",
       "isLiveSynced": true,
-      "googleSheetUrl": "https://app.tidyupscleaning.com/clean-sheet"
+      "googleSheetUrl": "https://app.tidyupscleaning.com/clean-sheet",
+      "clientHubUri": "https://clienthub.getjobber.com/client_hubs/80aa9b22-e31a-48d1-b225-c49ad4a09d89/quotes/69830024",
+      "tax": 40.63
     },
     {
       "id": "Z2lkOi8vSm9iYmVyL1F1b3RlLzY5ODIzNDMw",
@@ -18560,7 +18574,7 @@
     "clientSecret": "65534ce762fe3ec20a5c1447794dabee0ac03f2caf1048c8686377d4e754a36a",
     "accessToken": "eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOjE1ODAxNzYsImlzcyI6Imh0dHBzOi8vYXBpLmdldGpvYmJlci5jb20iLCJjbGllbnRfaWQiOiIyNzk2NjEzNS1lMzNlLTRjMmUtOGRjMy1hZDdiYTA2ZGFiYjgiLCJzY29wZSI6InJlYWRfY2xpZW50cyB3cml0ZV9jbGllbnRzIHJlYWRfcmVxdWVzdHMgd3JpdGVfcmVxdWVzdHMgcmVhZF9xdW90ZXMgd3JpdGVfcXVvdGVzIHJlYWRfam9icyB3cml0ZV9qb2JzIHJlYWRfc2NoZWR1bGVkX2l0ZW1zIHdyaXRlX3NjaGVkdWxlZF9pdGVtcyByZWFkX2ludm9pY2VzIHdyaXRlX2ludm9pY2VzIHJlYWRfam9iYmVyX3BheW1lbnRzIHJlYWRfdXNlcnMgd3JpdGVfdXNlcnMgd3JpdGVfdGF4X3JhdGVzIHJlYWRfZXhwZW5zZXMgd3JpdGVfZXhwZW5zZXMgcmVhZF9jdXN0b21fZmllbGRfY29uZmlndXJhdGlvbnMgd3JpdGVfY3VzdG9tX2ZpZWxkX2NvbmZpZ3VyYXRpb25zIHJlYWRfdGltZV9zaGVldHMgcmVhZF9lcXVpcG1lbnQgd3JpdGVfZXF1aXBtZW50IHJlYWRfbWFya2V0aW5nIHdyaXRlX21hcmtldGluZyIsImFwcF9pZCI6IjI3OTY2MTM1LWUzM2UtNGMyZS04ZGMzLWFkN2JhMDZkYWJiOCIsInVzZXJfaWQiOjE1ODAxNzYsImFjY291bnRfaWQiOjcxODU3NiwiYXVkIjpbImh0dHBzOi8vZ2V0am9iYmVyLmNvbS9ncmFwaHFsIl0sImV4cCI6MTc5NjM0MzM2N30.ZoT96k2R3UHQA9nCmLWbe4_6d4Txf2TmBv-jFG5l7U8",
     "refreshToken": "194b06e6039802c68255592007b16761",
-    "lastSyncedAt": "2026-12-03T23:16:07.588Z"
+    "lastSyncedAt": "2026-12-03T23:25:12.875Z"
   },
   "chatMessages": [
     {
@@ -24484,7 +24498,7 @@
       "notes": "[833 Tidyups] 1Bed 1Bath Initial Basic Cleaning (1 Bedroom, 1 Bathroom) — Requested Date/Time: December | Postal Code: T5P 4S3",
       "source": "Facebook AI",
       "createdAt": "2026-11-21T17:00:02+0000",
-      "updatedAt": "2026-12-03T22:55:38.697Z",
+      "updatedAt": "2026-12-03T23:17:09.831Z",
       "__matchedLead": {
         "id": "fblead-fb-thread-28983587978004070",
         "source": "Facebook AI",
@@ -24543,7 +24557,7 @@
       "notes": "[833 Tidyups] 1Bed 1Bath Initial Basic Cleaning (1 Bedroom, 1 Bathroom) — Requested Date/Time: Can provide | Postal Code: S9V 1R6",
       "source": "Facebook AI",
       "createdAt": "2026-11-21T18:53:29+0000",
-      "updatedAt": "2026-12-03T22:55:36.412Z",
+      "updatedAt": "2026-12-03T23:17:09.321Z",
       "__matchedLead": {
         "id": "fblead-fb-thread-40098703293108706",
         "source": "Facebook AI",
@@ -24602,7 +24616,7 @@
       "notes": "[833 Tidyups] 3Bed 2Bath Deep Cleaning (3 Bedrooms, 2 Bathrooms)",
       "source": "Facebook AI",
       "createdAt": "2026-11-22T22:09:19+0000",
-      "updatedAt": "2026-12-03T22:55:34.466Z",
+      "updatedAt": "2026-12-03T23:17:08.843Z",
       "__matchedLead": {
         "id": "fblead-fb-thread-29419947037689989",
         "source": "Facebook AI",
@@ -24661,7 +24675,7 @@
       "notes": "[833 Tidyups] 3Bed 2Bath Deep Cleaning (3 Bedrooms, 2 Bathrooms)",
       "source": "Facebook AI",
       "createdAt": "2026-11-23T03:59:15+0000",
-      "updatedAt": "2026-12-03T22:55:32.317Z",
+      "updatedAt": "2026-12-03T23:17:08.363Z",
       "__matchedLead": {
         "id": "fblead-fb-thread-40711213761810383",
         "source": "Facebook AI",
@@ -24720,7 +24734,7 @@
       "notes": "[833 Tidyups] Move Out Cleaning Services (Main Level) (3 Bedrooms, 2 Bathrooms)",
       "source": "Facebook AI",
       "createdAt": "2026-11-26T14:00:17+0000",
-      "updatedAt": "2026-12-03T22:55:30.521Z",
+      "updatedAt": "2026-12-03T23:17:07.474Z",
       "__matchedLead": {
         "id": "fblead-fb-thread-30087620727488746",
         "source": "Facebook AI",
@@ -24779,7 +24793,7 @@
       "notes": "[833 Tidyups] 3Bed 2Bath Deep Cleaning (3 Bedrooms, 2 Bathrooms)",
       "source": "Facebook AI",
       "createdAt": "2026-11-30T12:36:08+0000",
-      "updatedAt": "2026-12-03T22:55:28.133Z",
+      "updatedAt": "2026-12-03T23:17:06.981Z",
       "__matchedLead": {
         "id": "fblead-fb-thread-29282096001485252",
         "source": "Facebook AI",
@@ -24838,7 +24852,7 @@
       "notes": "[TidyUps Cleaning Service Inc (Page 1)] 4Bed 2.5Bath Initial Basic Cleaning (4 Bedrooms, 2 Bathrooms)",
       "source": "Facebook AI",
       "createdAt": "2026-11-21T15:51:23+0000",
-      "updatedAt": "2026-12-03T21:59:28.425Z",
+      "updatedAt": "2026-12-03T23:17:03.590Z",
       "__matchedLead": {
         "id": "fblead-fb-thread-29035386776117710",
         "source": "Facebook AI",
@@ -24897,7 +24911,7 @@
       "notes": "[TidyUps Cleaning Service Inc (Page 1)] 3Bed 2Bath Deep Cleaning (3 Bedrooms, 2 Bathrooms)",
       "source": "Facebook AI",
       "createdAt": "2026-11-21T16:27:55+0000",
-      "updatedAt": "2026-12-03T21:59:26.015Z",
+      "updatedAt": "2026-12-03T23:17:03.123Z",
       "__matchedLead": {
         "id": "fblead-fb-thread-28183618984576619",
         "source": "Facebook AI",
@@ -24956,7 +24970,7 @@
       "notes": "[TidyUps Cleaning Service Inc (Page 1)] 3Bed 2Bath Deep Cleaning (3 Bedrooms, 2 Bathrooms)",
       "source": "Facebook AI",
       "createdAt": "2026-11-22T18:56:40+0000",
-      "updatedAt": "2026-12-03T22:55:41.226Z",
+      "updatedAt": "2026-12-03T23:17:10.311Z",
       "__matchedLead": {
         "id": "fblead-fb-thread-29233740866292913",
         "source": "Facebook AI",
@@ -55513,7 +55527,7 @@
       "address": "T5h3b4, Edmonton, AB",
       "city": "Edmonton",
       "postalCode": "T5H3B4",
-      "serviceRequested": "3Bed 2Bath Deep Cleaning",
+      "serviceRequested": "3Bed 2Bath Deep Cleaning (Default 3B/2B Base — Unverified)",
       "bedrooms": "3 Bedrooms",
       "bathrooms": "2 Bathrooms",
       "isDefaultQuoteInfo": true,
@@ -55532,7 +55546,7 @@
       "isJobberSynced": true,
       "quotedAmount": 365.63,
       "quoteNumber": "QT-7399",
-      "notes": "Deep Cleaning Summary:\nThe Comprehensive Deep Cleaning Service encompasses the following areas:\n\n**Kitchen**: Thorough degreasing and cleaning of appliances, cupboard exteriors, countertops, sinks, and more.\n\n**Bathrooms**: Comprehensive sanitation and descaling of toilets, tubs and showers, sinks, mirrors, and additional fixtures.\n\n**Floors**: Detailed vacuuming and mopping, including baseboards.\n\n**Walls, Doors, and Trim**: Cleaning of doors, frames, trim, and high-touch surfaces to ensure a polished finish.\n\n**Windows**: Interior window cleaning, including sills and ledges.\n\n**Additional Details**: Attention to blinds, light fixtures, vents, and other essential areas.\n\nFB Page: 833 Tidyups | [🏷️ DEFAULT INFO — Client did not provide full Bed/Bath/Address] [833 Tidyups] Messenger Transcript: Customer: Hello! I filled out your form and would like to know more about your business.\nPhone number: (780) 900-2155\nprefered date for service: Asap\nLast name: Lawrence\nBedrooms: 1 Bedroom / Condo / Apartment\n: Bathrooms: 1 Bathroom\nService Type: Deep Cleaning\nHow Did You Hear About Us?: Website (tidyupscleaning.com / app.tidyupscleaning.com/booking)\nEmail: ooteminlaw@gmail.com\nStreet address: T5h3b4\nFirst name: Linda Fay | Owner: Hi, thanks for contacting us. Please get your free quote at \nhttps://app.tidyupscleaning.com/booking",
+      "notes": "[🏷️ DEFAULT INFO — Client did not provide full Bed/Bath/Address] [833 Tidyups] Messenger Transcript: Customer: Hello! I filled out your form and would like to know more about your business.\nPhone number: (780) 900-2155\nprefered date for service: Asap\nLast name: Lawrence\nBedrooms: 1 Bedroom / Condo / Apartment\n: Bathrooms: 1 Bathroom\nService Type: Deep Cleaning\nHow Did You Hear About Us?: Website (tidyupscleaning.com / app.tidyupscleaning.com/booking)\nEmail: ooteminlaw@gmail.com\nStreet address: T5h3b4\nFirst name: Linda Fay | Owner: Hi, thanks for contacting us. Please get your free quote at \nhttps://app.tidyupscleaning.com/booking",
       "quoteId": "Z2lkOi8vSm9iYmVyL1F1b3RlLzY5ODMwMDI0",
       "jobberClientId": "Z2lkOi8vSm9iYmVyL0NsaWVudC8xNjExODAyNzk=",
       "isManualVoiceQuote": true
@@ -56286,7 +56300,7 @@
       "address": "9640 156 street nw, Edmonton, AB",
       "city": "Edmonton",
       "postalCode": "",
-      "serviceRequested": "Move Out Cleaning Services (Main Level)",
+      "serviceRequested": "Move Out Cleaning Services (Main Level) (Default 3B/2B Base — Unverified)",
       "bedrooms": "3 Bedrooms",
       "bathrooms": "2 Bathrooms",
       "isDefaultQuoteInfo": true,
@@ -56305,7 +56319,7 @@
       "isJobberSynced": true,
       "quotedAmount": 365.63,
       "quoteNumber": "QT-7400",
-      "notes": "Move-Out Cleaning Summary:\nThe Standard Move-Out Cleaning Service encompasses the following areas:\n\n**Kitchen**: Thorough cleaning of appliances both inside and out, cupboards, countertops, sinks, and more.\n\n**Bathrooms**: Comprehensive sanitation of toilets, tubs and showers, sinks, mirrors, and additional fixtures.\n\n**Floors**: Detailed vacuuming and mopping, including baseboards.\n\n**Walls, Doors, and Trim**: Cleaning of all surfaces to ensure a polished finish.\n\n**Windows**: Interior window cleaning, including tracks and sills.\n\n**Additional Details**: Attention to closets, light fixtures, vents, and other essential areas.\n\nFB Page: 833 Tidyups | [🏷️ DEFAULT INFO — Client did not provide full Bed/Bath/Address] [833 Tidyups] Messenger Transcript: Customer: Hello! I filled out your form and would like to know more about your business.\nBedrooms: 2 Bedrooms\nStreet address: 9640 156 street nw\nService Type: Move-Out Cleaning\nHow Did You Hear About Us?: Google Search / Ad\nPhone number: (514) 616-6118\nLast name: Bibers\n: Bathrooms: 1 Bathroom\nprefered date for service: More than 6 months\nFirst name: Ahmed\nEmail: bibers415@gmail.com | Owner: Hi, thanks for contacting us. Please get your free quote at \nhttps://app.tidyupscleaning.com/booking | Customer: No rush. I just wanted to know the price",
+      "notes": "[🏷️ DEFAULT INFO — Client did not provide full Bed/Bath/Address] [833 Tidyups] Messenger Transcript: Customer: Hello! I filled out your form and would like to know more about your business.\nBedrooms: 2 Bedrooms\nStreet address: 9640 156 street nw\nService Type: Move-Out Cleaning\nHow Did You Hear About Us?: Google Search / Ad\nPhone number: (514) 616-6118\nLast name: Bibers\n: Bathrooms: 1 Bathroom\nprefered date for service: More than 6 months\nFirst name: Ahmed\nEmail: bibers415@gmail.com | Owner: Hi, thanks for contacting us. Please get your free quote at \nhttps://app.tidyupscleaning.com/booking | Customer: No rush. I just wanted to know the price",
       "quoteId": "Z2lkOi8vSm9iYmVyL1F1b3RlLzY5ODMwMDI2",
       "jobberClientId": "Z2lkOi8vSm9iYmVyL0NsaWVudC8xNjExODAyODM=",
       "isManualVoiceQuote": true
@@ -57067,7 +57081,7 @@
       "address": "210- 9825 103 St Nw, Edmonton, AB",
       "city": "Edmonton",
       "postalCode": "",
-      "serviceRequested": "3Bed 2Bath Deep Cleaning",
+      "serviceRequested": "3Bed 2Bath Deep Cleaning (Default 3B/2B Base — Unverified)",
       "bedrooms": "3 Bedrooms",
       "bathrooms": "2 Bathrooms",
       "isDefaultQuoteInfo": true,
@@ -57084,9 +57098,9 @@
       "verdict": "Good lead",
       "hasCommunicated": true,
       "isJobberSynced": true,
-      "quotedAmount": 215,
-      "quoteNumber": "QT-7384",
-      "notes": "Deep Cleaning Summary:\nThe Comprehensive Deep Cleaning Service encompasses the following areas:\n\n**Kitchen**: Thorough degreasing and cleaning of appliances, cupboard exteriors, countertops, sinks, and more.\n\n**Bathrooms**: Comprehensive sanitation and descaling of toilets, tubs and showers, sinks, mirrors, and additional fixtures.\n\n**Floors**: Detailed vacuuming and mopping, including baseboards.\n\n**Walls, Doors, and Trim**: Cleaning of doors, frames, trim, and high-touch surfaces to ensure a polished finish.\n\n**Windows**: Interior window cleaning, including sills and ledges.\n\n**Additional Details**: Attention to blinds, light fixtures, vents, and other essential areas.\n\nFB Page: 833 Tidyups | [🏷️ DEFAULT INFO — Client did not provide full Bed/Bath/Address] [833 Tidyups] Messenger Transcript: Customer: Hello! I filled out your form and would like to know more about your business.\nPhone number: (780) 907-8390\nprefered date for service: November 23, 2026\nLast name: Abuimama\nBedrooms: 2 Bedrooms\n: Bathrooms: 1 Bathroom\nService Type: Deep Cleaning\nHow Did You Hear About Us?: Google Search / Ad\nEmail: christyloving@yahoo.fr\nStreet address: 210- 9825 103 St Nw\nFirst name: Christiane | Owner: Hi, thanks for contacting us. Please get your free quote at \nhttps://app.tidyupscleaning.com/booking",
+      "quotedAmount": 365.63,
+      "quoteNumber": "QT-7401",
+      "notes": "[🏷️ DEFAULT INFO — Client did not provide full Bed/Bath/Address] [833 Tidyups] Messenger Transcript: Customer: Hello! I filled out your form and would like to know more about your business.\nPhone number: (780) 907-8390\nprefered date for service: November 23, 2026\nLast name: Abuimama\nBedrooms: 2 Bedrooms\n: Bathrooms: 1 Bathroom\nService Type: Deep Cleaning\nHow Did You Hear About Us?: Google Search / Ad\nEmail: christyloving@yahoo.fr\nStreet address: 210- 9825 103 St Nw\nFirst name: Christiane | Owner: Hi, thanks for contacting us. Please get your free quote at \nhttps://app.tidyupscleaning.com/booking",
       "quoteId": "Z2lkOi8vSm9iYmVyL1F1b3RlLzY5NjM0Nzc3",
       "jobberClientId": "Z2lkOi8vSm9iYmVyL0NsaWVudC8xNjExODAyODU=",
       "isManualVoiceQuote": true
@@ -57139,7 +57153,7 @@
       "address": "13456 fort rd, Edmonton, AB",
       "city": "Edmonton",
       "postalCode": "",
-      "serviceRequested": "3Bed 2Bath Deep Cleaning",
+      "serviceRequested": "3Bed 2Bath Deep Cleaning (Default 3B/2B Base — Unverified)",
       "bedrooms": "3 Bedrooms",
       "bathrooms": "2 Bathrooms",
       "isDefaultQuoteInfo": true,
@@ -57158,7 +57172,7 @@
       "isJobberSynced": true,
       "quotedAmount": 365.63,
       "quoteNumber": "QT-7402",
-      "notes": "Deep Cleaning Summary:\nThe Comprehensive Deep Cleaning Service encompasses the following areas:\n\n**Kitchen**: Thorough degreasing and cleaning of appliances, cupboard exteriors, countertops, sinks, and more.\n\n**Bathrooms**: Comprehensive sanitation and descaling of toilets, tubs and showers, sinks, mirrors, and additional fixtures.\n\n**Floors**: Detailed vacuuming and mopping, including baseboards.\n\n**Walls, Doors, and Trim**: Cleaning of doors, frames, trim, and high-touch surfaces to ensure a polished finish.\n\n**Windows**: Interior window cleaning, including sills and ledges.\n\n**Additional Details**: Attention to blinds, light fixtures, vents, and other essential areas.\n\nFB Page: 833 Tidyups | [🏷️ DEFAULT INFO — Client did not provide full Bed/Bath/Address] [833 Tidyups] Messenger Transcript: Customer: Hello! I filled out your form and would like to know more about your business.\nPhone number: (778) 513-7344\nprefered date for service: ASAP\nLast name: Callaghan\nBedrooms: 3 Bedrooms\n: Bathrooms: 1.5 Bathrooms\nService Type: Deep Cleaning\nHow Did You Hear About Us?: Facebook / Instagram Ad\nEmail: jasoncallagha@gmail.com\nStreet address: 13456 fort rd\nFirst name: Jason | Customer: What services do you offer?",
+      "notes": "[🏷️ DEFAULT INFO — Client did not provide full Bed/Bath/Address] [833 Tidyups] Messenger Transcript: Customer: Hello! I filled out your form and would like to know more about your business.\nPhone number: (778) 513-7344\nprefered date for service: ASAP\nLast name: Callaghan\nBedrooms: 3 Bedrooms\n: Bathrooms: 1.5 Bathrooms\nService Type: Deep Cleaning\nHow Did You Hear About Us?: Facebook / Instagram Ad\nEmail: jasoncallagha@gmail.com\nStreet address: 13456 fort rd\nFirst name: Jason | Customer: What services do you offer?",
       "quoteId": "Z2lkOi8vSm9iYmVyL1F1b3RlLzY5ODMwMDM1",
       "jobberClientId": "Z2lkOi8vSm9iYmVyL0NsaWVudC8xNjExODAyODc=",
       "isManualVoiceQuote": true
@@ -57265,7 +57279,7 @@
       "isJobberSynced": true,
       "quotedAmount": 188.44,
       "quoteNumber": "QT-7403",
-      "notes": "Standard Cleaning Summary:\nThe Standard Residential Cleaning Service encompasses the following areas:\n\n**Kitchen**: Thorough cleaning of appliance exteriors, microwave interior, cupboards, countertops, sinks, and more.\n\n**Bathrooms**: Comprehensive sanitation of toilets, tubs and showers, sinks, mirrors, and additional fixtures.\n\n**Floors**: Detailed vacuuming and mopping, including baseboards.\n\n**Walls, Doors, and Trim**: Wiping of high-touch surfaces, doors, and trim to ensure a polished finish.\n\n**Windows**: Interior mirror and glass surface cleaning, including sills.\n\n**Additional Details**: Attention to dusting, light fixtures, vents, and other essential areas.\n\nFB Page: 833 Tidyups | Notes: Requested Date/Time: Can provide | Postal Code: S9V 1R6 | [833 Tidyups] Notes: Requested Date/Time: Can provide | Postal Code: S9V 1R6 | Messenger Transcript: Customer: Hello! I filled out your form and would like to know more about your business.\nEmail: Beayoung66@gmail.com\nPost code: S9V1R6\nPhone number: (780) 205-2964\nHow Many Bedrooms Do you have..❓: 1\n✨Please Select Which Service You ✨Are  Most Interested In✨: ♦️Standard Cleaning\nProvince: SK\nBest Date For Service..❓: Can provide\nFirst name: Belinda\nCity: Lloydminster\nLast name: Young\nCountry: CA\nStreet address: Po box 2129\nHow Many Bathrooms do you have..❓: 1",
+      "notes": "[833 Tidyups] Notes: Requested Date/Time: Can provide | Postal Code: S9V 1R6 | Messenger Transcript: Customer: Hello! I filled out your form and would like to know more about your business.\nEmail: Beayoung66@gmail.com\nPost code: S9V1R6\nPhone number: (780) 205-2964\nHow Many Bedrooms Do you have..❓: 1\n✨Please Select Which Service You ✨Are  Most Interested In✨: ♦️Standard Cleaning\nProvince: SK\nBest Date For Service..❓: Can provide\nFirst name: Belinda\nCity: Lloydminster\nLast name: Young\nCountry: CA\nStreet address: Po box 2129\nHow Many Bathrooms do you have..❓: 1",
       "quoteId": "Z2lkOi8vSm9iYmVyL1F1b3RlLzY5ODMwMDM5",
       "jobberClientId": "Z2lkOi8vSm9iYmVyL0NsaWVudC8xNjExODAyOTA=",
       "isManualVoiceQuote": true
@@ -57300,7 +57314,7 @@
       "isJobberSynced": true,
       "quotedAmount": 188.44,
       "quoteNumber": "QT-7404",
-      "notes": "Standard Cleaning Summary:\nThe Standard Residential Cleaning Service encompasses the following areas:\n\n**Kitchen**: Thorough cleaning of appliance exteriors, microwave interior, cupboards, countertops, sinks, and more.\n\n**Bathrooms**: Comprehensive sanitation of toilets, tubs and showers, sinks, mirrors, and additional fixtures.\n\n**Floors**: Detailed vacuuming and mopping, including baseboards.\n\n**Walls, Doors, and Trim**: Wiping of high-touch surfaces, doors, and trim to ensure a polished finish.\n\n**Windows**: Interior mirror and glass surface cleaning, including sills.\n\n**Additional Details**: Attention to dusting, light fixtures, vents, and other essential areas.\n\nFB Page: 833 Tidyups | Notes: Requested Date/Time: December | Postal Code: T5P 4S3 | [833 Tidyups] Notes: Requested Date/Time: December | Postal Code: T5P 4S3 | Messenger Transcript: Customer: Hello! I filled out your form and would like to know more about your business.\nHow Many Bedrooms Do you have..❓: 1\nStreet address: suit 313, 9908 165 street\nCountry: CA\nHow Many Bathrooms do you have..❓: 1\nCity: Edmonton\n✨Please Select Which Service You ✨Are  Most Interested In✨: ♦️Standard Cleaning\nLast name: Dissanayake\nBest Date For Service..❓: December\nProvince: alberta\nPost code: T5P4S3\nPhone number: (780) 777-3161\nFirst name: Tilak\nEmail: djtilak2155@gmail.com | Customer: ✨Get Your FREE Quote✨ | Owner: https://app.tidyupscleaning.com/booking\n\n               Call (587) 742-2500 \n                   or book online at\n ✨ https://app.tidyupscleaning.com/booking ✨",
+      "notes": "[833 Tidyups] Notes: Requested Date/Time: December | Postal Code: T5P 4S3 | Messenger Transcript: Customer: Hello! I filled out your form and would like to know more about your business.\nHow Many Bedrooms Do you have..❓: 1\nStreet address: suit 313, 9908 165 street\nCountry: CA\nHow Many Bathrooms do you have..❓: 1\nCity: Edmonton\n✨Please Select Which Service You ✨Are  Most Interested In✨: ♦️Standard Cleaning\nLast name: Dissanayake\nBest Date For Service..❓: December\nProvince: alberta\nPost code: T5P4S3\nPhone number: (780) 777-3161\nFirst name: Tilak\nEmail: djtilak2155@gmail.com | Customer: ✨Get Your FREE Quote✨ | Owner: https://app.tidyupscleaning.com/booking\n\n               Call (587) 742-2500 \n                   or book online at\n ✨ https://app.tidyupscleaning.com/booking ✨",
       "quoteId": "Z2lkOi8vSm9iYmVyL1F1b3RlLzY5ODMwMDQx",
       "jobberClientId": "Z2lkOi8vSm9iYmVyL0NsaWVudC8xNjExODAyOTI=",
       "isManualVoiceQuote": true
@@ -64022,7 +64036,7 @@
       "secretConnected": true,
       "tokenValid": true,
       "tokenError": "",
-      "lastCheckedAt": "2026-12-03T23:16:53.240Z",
+      "lastCheckedAt": "2026-12-03T23:28:12.071Z",
       "webhookSubscribed": false,
       "webhookSubscribeError": "Meta Subscribe Error 200: (#200) To subscribe to the leadgen field, one of these permissions is needed: leads_retrieval",
       "conversationsAccessible": true,
@@ -64040,7 +64054,7 @@
       "secretConnected": true,
       "tokenValid": true,
       "tokenError": "",
-      "lastCheckedAt": "2026-12-03T23:16:54.455Z",
+      "lastCheckedAt": "2026-12-03T23:28:12.964Z",
       "webhookSubscribed": false,
       "webhookSubscribeError": "",
       "conversationsAccessible": false,
@@ -64058,7 +64072,7 @@
       "autoReplyEnabled": true,
       "tokenValid": true,
       "tokenError": "",
-      "lastCheckedAt": "2026-12-03T23:16:55.736Z",
+      "lastCheckedAt": "2026-12-03T23:28:13.973Z",
       "webhookSubscribed": false,
       "webhookSubscribeError": "Meta Subscribe Error 200: (#200) To subscribe to the leadgen field, one of these permissions is needed: leads_retrieval",
       "conversationsAccessible": true,

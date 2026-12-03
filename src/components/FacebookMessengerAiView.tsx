@@ -32,6 +32,8 @@ import {
   Search,
   X,
   FileJson,
+  Download,
+  Video,
 } from 'lucide-react';
 import { AddressAutocompleteInput } from './AddressAutocompleteInput';
 import { MetaLeadFormBuilderModal } from './MetaLeadFormBuilderModal';
@@ -918,6 +920,16 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
             </button>
           )}
 
+          <a
+            href="/api/facebook/review-screencast.mp4"
+            download="tidyups-meta-app-review-screencast.mp4"
+            className="px-2.5 py-1.5 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 hover:from-blue-500 hover:to-indigo-500 text-white text-xs font-extrabold flex items-center gap-1.5 shadow-md cursor-pointer"
+            title="Download ready-to-upload 1280x720 HD MP4 screencast for Meta App Review"
+          >
+            <Download className="w-3.5 h-3.5" />
+            <span>Download Review Video (.mp4)</span>
+          </a>
+
           <button
             type="button"
             onClick={() => setShowMetaLeadFormModal(true)}
@@ -943,7 +955,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
             type="button"
             onClick={() => setPopupModal('WEBHOOK_SETUP')}
             className="px-2 py-1 rounded-lg bg-transparent hover:bg-white/5 text-[11px] font-medium text-slate-400 hover:text-blue-300 underline underline-offset-2 flex items-center gap-1 cursor-pointer"
-            title="View 3-Page Webhook & Token Setup"
+            title="View 4-Page Webhook & Token Setup"
           >
             <Key className="w-3 h-3" />
             <span>Page Setup</span>
@@ -2170,6 +2182,40 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
 
             {popupModal === 'WEBHOOK_SETUP' && (
               <div className="space-y-4 text-xs">
+                {/* Ready-to-Upload Meta App Review Screencast MP4 Card */}
+                <div className="p-3.5 rounded-2xl bg-gradient-to-br from-indigo-950/90 via-slate-900 to-blue-950/80 border border-blue-400/40 space-y-2.5">
+                  <div className="flex items-center justify-between gap-2 flex-wrap">
+                    <div className="flex items-center gap-2">
+                      <Video className="w-4 h-4 text-blue-300" />
+                      <span className="font-black text-white uppercase tracking-wide">
+                        Meta App Review Screencast (HD .MP4 Ready to Upload)
+                      </span>
+                    </div>
+                    <a
+                      href="/api/facebook/review-screencast.mp4"
+                      download="tidyups-meta-app-review-screencast.mp4"
+                      className="px-3 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-500 text-white font-black text-[11px] inline-flex items-center gap-1.5 shadow cursor-pointer"
+                    >
+                      <Download className="w-3.5 h-3.5" />
+                      <span>Download .MP4 (48s HD)</span>
+                    </a>
+                  </div>
+                  <p className="text-[11px] text-slate-300 leading-relaxed">
+                    Walks Meta reviewers end-to-end through <code className="text-emerald-300">pages_show_list</code>,{' '}
+                    <code className="text-emerald-300">business_management</code>,{' '}
+                    <code className="text-emerald-300">pages_manage_metadata</code>,{' '}
+                    <code className="text-emerald-300">pages_messaging</code>,{' '}
+                    <code className="text-emerald-300">pages_read_engagement</code>, and{' '}
+                    <code className="text-emerald-300">pages_utility_messaging</code>. Upload the same file for all 6 permissions.
+                  </p>
+                  <video
+                    controls
+                    preload="metadata"
+                    className="w-full rounded-xl border border-white/15 bg-black max-h-60"
+                    src="/api/facebook/review-screencast.mp4?preview=1"
+                  />
+                </div>
+
                 <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-blue-500/30 space-y-2.5">
                   <div className="font-black text-blue-300 uppercase">
                     Meta Webhook &amp; Verify Token (App ID: 997522660032668)

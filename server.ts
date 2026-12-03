@@ -14708,7 +14708,28 @@ async function verifyAndSubscribeFacebookPage(pg: any): Promise<{
   };
 }
 
-// GET /api/facebook/diagnose — Live-checks all 3 Facebook Page tokens, Messenger & Lead Ads permissions, and webhook subscriptions
+// GET /api/facebook/review-screencast.mp4 — Downloadable 1280x720 HD H.264 MP4 screencast for Meta App Review submission
+app.get("/api/facebook/review-screencast.mp4", (req, res) => {
+  const candidates = [
+    path.join(process.cwd(), "public", "downloads", "tidyups-meta-app-review-screencast.mp4"),
+    path.join(process.cwd(), "dist", "downloads", "tidyups-meta-app-review-screencast.mp4"),
+  ];
+  const filePath = candidates.find((p) => fs.existsSync(p));
+  if (!filePath) {
+    return res.status(404).json({ error: "Screencast file not found" });
+  }
+  const isPreview = req.query.preview === "1";
+  res.setHeader("Content-Type", "video/mp4");
+  res.setHeader(
+    "Content-Disposition",
+    isPreview
+      ? 'inline; filename="tidyups-meta-app-review-screencast.mp4"'
+      : 'attachment; filename="tidyups-meta-app-review-screencast.mp4"'
+  );
+  res.sendFile(filePath);
+});
+
+// GET /api/facebook/diagnose — Live-checks all Facebook Page tokens, Messenger & Lead Ads permissions, and webhook subscriptions
 app.get("/api/facebook/diagnose", async (req, res) => {
   const projectId = getProjectId(req);
   const store = loadStore(projectId);
