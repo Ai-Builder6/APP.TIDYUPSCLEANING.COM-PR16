@@ -14105,6 +14105,8 @@ async function syncFbThreadToSheetAndOptionallyJobber(
       : "✓ REAL CLIENT INFO",
     dateOfServiceRequested: ext.preferredDate || new Date().toISOString().slice(0, 10),
     dateReceived: threadCreatedIso,
+    timeReceived: formatEdmontonLeadTimestamp(threadCreatedIso).timeStr,
+    receivedTimestampDisplay: formatEdmontonLeadTimestamp(threadCreatedIso).combined,
     dateAdded: threadCreatedIso,
     status: thread.syncedQuoteNumber ? "Quoted" : "New",
     verdict: "Good lead",
@@ -14369,34 +14371,382 @@ app.post("/api/facebook/test-notification", async (req, res) => {
   });
 });
 
+const META_GRAPH_VERSION = "v21.0";
+
+function parseMetaLeadgenFieldData(fieldData: any[]): Record<string, string> {
+  const out: Record<string, string> = {};
+  if (!Array.isArray(fieldData)) return out;
+  for (const item of fieldData) {
+    const key = String(item?.name || "").trim().toLowerCase();
+    const vals = Array.isArray(item?.values) ? item.values : [];
+    const val = vals.map((v: any) => String(v || "").trim()).filter(Boolean).join(", ");
+    if (key && val) out[key] = val;
+  }
+  return out;
+}
+
+async function ingestMetaLeadgenRecord(
+  store: any,
+  pg: any,
+  leadData: any,
+  formName = ""
+): Promise<{ imported: boolean; lead?: any }> {
+  const leadgenId = String(leadData?.id || "").trim();
+  if (!leadgenId) return { imported: false };
+
+  const createdIso = leadData?.created_time
+    ? new Date(leadData.created_time).toISOString()
+    : new Date().toISOString();
+  const createdMs = Date.parse(createdIso);
+  if (!Number.isNaN(createdMs) && Date.now() - createdMs > 14 * 24 * 60 * 60 * 1000) {
+    return { imported: false };
+  }
+
+  if (!Array.isArray(store.adLeads)) store.adLeads = [];
+  const canonicalId = `fb-leadgen-${leadgenId}`;
+  if (store.adLeads.some((l: any) => l.id === canonicalId || l.fbLeadgenId === leadgenId)) {
+    return { imported: false };
+  }
+
+  const fields = parseMetaLeadgenFieldData(leadData?.field_data || []);
+  const findField = (...patterns: string[]): string => {
+    for (const pat of patterns) {
+      if (fields[pat]) return fields[pat];
+    }
+    for (const [k, v] of Object.entries(fields)) {
+      if (patterns.some((pat) => k.includes(pat))) return v;
+    }
+    return "";
+  };
+
+  const firstName = findField("first_name", "first");
+  const lastName = findField("last_name", "last");
+  const fullName =
+    findField("full_name", "name") ||
+    [firstName, lastName].filter(Boolean).join(" ").trim() ||
+    "Facebook Page Lead";
+  const rawPhone = findField("phone_number", "phone", "mobile", "cell");
+  const phone = rawPhone ? normalizePhoneNumber(rawPhone) : "";
+  const email = findField("email");
+  const street = findField("street_address", "address", "street");
+  const city = findField("city") || "Edmonton";
+  const postal = findField("post_code", "postal_code", "zip");
+  const rawBedrooms = findField("bedroom", "bed");
+  const rawBathrooms = findField("bathroom", "bath");
+  const rawService = findField("service", "cleaning", "clean_type", "move");
+  const rawDate = findField("date", "when", "preferred");
+
+  const addressStr =
+    [street, city, "AB", postal].filter(Boolean).join(", ").trim() || "Edmonton, AB";
+  const bedrooms = rawBedrooms || "3 Bedrooms";
+  const bathrooms = rawBathrooms || "2 Bathrooms";
+  const hasVerifiedBedrooms = Boolean(rawBedrooms);
+  const hasVerifiedBathrooms = Boolean(rawBathrooms);
+  const hasVerifiedAddress = Boolean(street && /\d/.test(street));
+  const isDefaultQuoteInfo = !(hasVerifiedBedrooms && hasVerifiedBathrooms && hasVerifiedAddress);
+
+  const sourceTab: "Facebook Leads 1" | "Facebook Leads 2" =
+    pg?.id === "page_2" ? "Facebook Leads 2" : "Facebook Leads 1";
+
+  const canonicalPkg = buildCanonicalQuoteBreakdown({
+    service: rawService || "Move-Out Cleaning",
+    bedrooms,
+    bathrooms,
+    source: "Facebook Lead",
+    sourceTab,
+    depositOverride: 100,
+    catalog: store.serviceCatalog || CANONICAL_SERVICE_CATALOG,
+  });
+
+  const ts = formatEdmontonLeadTimestamp(createdIso);
+  const extraAnswers = Object.entries(fields)
+    .map(([k, v]) => `${k}: ${v}`)
+    .join(" | ");
+
+  const newLead: any = {
+    id: canonicalId,
+    fbLeadgenId: leadgenId,
+    formId: String(leadData?.form_id || ""),
+    adId: String(leadData?.ad_id || ""),
+    customerName: fullName,
+    phone,
+    email,
+    address: addressStr,
+    city,
+    postalCode: postal.toUpperCase(),
+    serviceRequested: isDefaultQuoteInfo
+      ? `${canonicalPkg.cleanItemName} (Default 3B/2B Base — Unverified)`
+      : canonicalPkg.cleanItemName,
+    bedrooms,
+    bathrooms,
+    isDefaultQuoteInfo,
+    hasVerifiedBedrooms,
+    hasVerifiedBathrooms,
+    hasVerifiedAddress,
+    defaultInfoLabel: isDefaultQuoteInfo
+      ? "🏷️ DEFAULT INFO — Default 3B/2B Placeholder (Not Real Client Info)"
+      : "✓ REAL CLIENT INFO",
+    dateOfServiceRequested: rawDate || ts.dateStr,
+    source: "Facebook Lead",
+    sourceTab,
+    campaignName:
+      leadData?.campaign_name ||
+      leadData?.ad_name ||
+      formName ||
+      `${pg?.pageName || "Facebook Page"} Lead Form`,
+    dateReceived: createdIso,
+    timeReceived: ts.timeStr,
+    receivedTimestampDisplay: ts.combined,
+    status: "New",
+    verdict: "Good lead",
+    hasCommunicated: false,
+    isJobberSynced: false,
+    quotedAmount: canonicalPkg.total,
+    notes: `[Received ${ts.combined}] ${isDefaultQuoteInfo ? "[🏷️ DEFAULT INFO] " : ""}[${pg?.pageName || "Facebook Page"}${formName ? ` • ${formName}` : ""}] ${extraAnswers}`,
+    missingPhone: !phone,
+  };
+
+  store.adLeads.unshift(newLead);
+
+  if (store.fbBotSettings?.notifyOwnerOnNewLead !== false) {
+    await sendOwnerNewLeadNotification(store, {
+      sourceLabel: `Facebook Page Lead Form (${pg?.pageName || sourceTab})`,
+      customerName: fullName,
+      phone: phone || "No phone provided",
+      serviceType: canonicalPkg.cleanItemName,
+      bedrooms,
+      bathrooms,
+      preferredDate: newLead.dateOfServiceRequested,
+      address: addressStr,
+      quoteNumber: "FB-LEAD",
+    }).catch(() => {});
+  }
+
+  return { imported: true, lead: newLead };
+}
+
+async function pullFacebookPageLeadForms(
+  store: any,
+  pg: any
+): Promise<{ imported: number; formsCount: number; error?: string }> {
+  const token = String(pg?.pageAccessToken || "").trim();
+  const pageId = String(pg?.pageId || "").trim();
+  if (!token || !pageId) return { imported: 0, formsCount: 0, error: "No token configured" };
+
+  try {
+    const formsRes = await fetch(
+      `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(
+        pageId
+      )}/leadgen_forms?fields=id,name,status,leads_count&limit=25&access_token=${encodeURIComponent(token)}`
+    );
+    const formsData: any = await formsRes.json();
+    if (formsData?.error) {
+      return {
+        imported: 0,
+        formsCount: 0,
+        error: `Meta Error ${formsData.error.code || ""}: ${formsData.error.message || "leadgen_forms denied"}`.trim(),
+      };
+    }
+
+    const forms = Array.isArray(formsData?.data) ? formsData.data : [];
+    let imported = 0;
+
+    for (const form of forms) {
+      if (!form?.id) continue;
+      try {
+        const leadsRes = await fetch(
+          `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(
+            form.id
+          )}/leads?fields=id,created_time,field_data,ad_id,ad_name,campaign_id,campaign_name,form_id&limit=25&access_token=${encodeURIComponent(
+            token
+          )}`
+        );
+        const leadsData: any = await leadsRes.json();
+        if (!Array.isArray(leadsData?.data)) continue;
+        for (const leadRecord of leadsData.data) {
+          const r = await ingestMetaLeadgenRecord(store, pg, leadRecord, String(form.name || ""));
+          if (r.imported) imported++;
+        }
+      } catch {
+        // continue next form
+      }
+    }
+
+    pg.leadFormsCount = forms.length;
+    return { imported, formsCount: forms.length };
+  } catch (err: any) {
+    return { imported: 0, formsCount: 0, error: err?.message || "Network error reading lead forms" };
+  }
+}
+
+async function verifyAndSubscribeFacebookPage(pg: any): Promise<{
+  pageName: string;
+  pageId: string;
+  tokenValid: boolean;
+  tokenError: string;
+  webhookSubscribed: boolean;
+  webhookSubscribeError: string;
+  conversationsAccessible: boolean;
+  leadFormsAccessible: boolean;
+  leadFormsCount: number;
+}> {
+  const token = String(pg?.pageAccessToken || "").trim();
+  const pageId = String(pg?.pageId || "").trim();
+  const checkedAt = new Date().toISOString();
+  pg.lastCheckedAt = checkedAt;
+
+  if (!token) {
+    pg.tokenValid = false;
+    pg.tokenError = "No Page Access Token configured";
+    pg.webhookSubscribed = false;
+    return {
+      pageName: pg.pageName,
+      pageId,
+      tokenValid: false,
+      tokenError: pg.tokenError,
+      webhookSubscribed: false,
+      webhookSubscribeError: "",
+      conversationsAccessible: false,
+      leadFormsAccessible: false,
+      leadFormsCount: 0,
+    };
+  }
+
+  let tokenValid = false;
+  let tokenError = "";
+  let webhookSubscribed = false;
+  let webhookSubscribeError = "";
+  let conversationsAccessible = false;
+  let leadFormsAccessible = false;
+  let leadFormsCount = 0;
+
+  try {
+    const meRes = await fetch(
+      `https://graph.facebook.com/${META_GRAPH_VERSION}/me?fields=id,name&access_token=${encodeURIComponent(token)}`
+    );
+    const meData: any = await meRes.json();
+    if (meData?.error) {
+      tokenValid = false;
+      tokenError = `Meta Error ${meData.error.code || ""}: ${meData.error.message || "Invalid/Expired Page Access Token"}`.trim();
+    } else if (meData?.id) {
+      tokenValid = true;
+      pg.pageId = String(meData.id);
+      if (meData.name) pg.pageName = String(meData.name);
+
+      // Subscribe page to BOTH Messenger (messages, messaging_postbacks) AND Lead Ads (leadgen)
+      const subRes = await fetch(
+        `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(
+          pg.pageId
+        )}/subscribed_apps?subscribed_fields=messages,messaging_postbacks,leadgen&access_token=${encodeURIComponent(
+          token
+        )}`,
+        { method: "POST" }
+      );
+      const subData: any = await subRes.json();
+      if (subData?.success) {
+        webhookSubscribed = true;
+      } else if (subData?.error) {
+        webhookSubscribeError = `Meta Subscribe Error ${subData.error.code || ""}: ${subData.error.message || ""}`.trim();
+      }
+
+      // Check conversations & leadgen_forms permissions
+      const [convRes, formRes] = await Promise.all([
+        fetch(
+          `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(
+            pg.pageId
+          )}/conversations?limit=1&access_token=${encodeURIComponent(token)}`
+        )
+          .then((r) => r.json())
+          .catch(() => ({ error: { message: "Network error" } })),
+        fetch(
+          `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(
+            pg.pageId
+          )}/leadgen_forms?fields=id,name&limit=10&access_token=${encodeURIComponent(token)}`
+        )
+          .then((r) => r.json())
+          .catch(() => ({ error: { message: "Network error" } })),
+      ]);
+
+      conversationsAccessible = !convRes?.error;
+      leadFormsAccessible = !formRes?.error;
+      leadFormsCount = Array.isArray(formRes?.data) ? formRes.data.length : 0;
+    }
+  } catch (err: any) {
+    tokenValid = false;
+    tokenError = err?.message || "Failed to contact Meta Graph API";
+  }
+
+  pg.tokenValid = tokenValid;
+  pg.tokenError = tokenError;
+  pg.webhookSubscribed = webhookSubscribed;
+  pg.webhookSubscribeError = webhookSubscribeError;
+  pg.conversationsAccessible = conversationsAccessible;
+  pg.leadFormsAccessible = leadFormsAccessible;
+  pg.leadFormsCount = leadFormsCount;
+
+  return {
+    pageName: pg.pageName,
+    pageId: pg.pageId,
+    tokenValid,
+    tokenError,
+    webhookSubscribed,
+    webhookSubscribeError,
+    conversationsAccessible,
+    leadFormsAccessible,
+    leadFormsCount,
+  };
+}
+
+// GET /api/facebook/diagnose — Live-checks all 3 Facebook Page tokens, Messenger & Lead Ads permissions, and webhook subscriptions
+app.get("/api/facebook/diagnose", async (req, res) => {
+  const projectId = getProjectId(req);
+  const store = loadStore(projectId);
+  ensureFbStoreInitialized(store);
+
+  const diagnostics = [];
+  for (const pg of store.fbPages || []) {
+    const diag = await verifyAndSubscribeFacebookPage(pg);
+    diagnostics.push(diag);
+  }
+  store.lastSavedAt = new Date().toISOString();
+  saveStore(store, projectId);
+
+  const allValid = diagnostics.length > 0 && diagnostics.every((d) => d.tokenValid);
+  res.json({
+    success: true,
+    allValid,
+    webhookUrl: "https://app.tidyupscleaning.com/api/facebook/webhook",
+    verifyToken: store.fbBotSettings?.verifyToken || "tidyups_fb_verify_2026",
+    requiredPermissions: [
+      "pages_show_list",
+      "pages_messaging",
+      "pages_manage_metadata",
+      "pages_read_engagement",
+      "leads_retrieval",
+      "pages_manage_ads",
+    ],
+    diagnostics,
+    pages: store.fbPages,
+  });
+});
+
 // POST /api/facebook/config
 app.post("/api/facebook/config", async (req, res) => {
   const projectId = getProjectId(req);
   const store = loadStore(projectId);
   ensureFbStoreInitialized(store);
+  const pageDiagnostics: any[] = [];
   if (Array.isArray(req.body?.pages)) {
     const updatedPages = [];
     for (const pg of req.body.pages) {
       const nextPg = { ...pg };
       if (nextPg.pageAccessToken && String(nextPg.pageAccessToken).trim().length > 20) {
-        try {
-          const token = String(nextPg.pageAccessToken).trim();
-          const meRes = await fetch(
-            `https://graph.facebook.com/v19.0/me?fields=id,name&access_token=${encodeURIComponent(token)}`
-          );
-          const meData: any = await meRes.json();
-          if (meData?.id) {
-            nextPg.pageId = String(meData.id);
-            if (meData.name) nextPg.pageName = String(meData.name);
-            // Automatically subscribe the page to Messenger webhook events
-            await fetch(
-              `https://graph.facebook.com/v19.0/${encodeURIComponent(nextPg.pageId)}/subscribed_apps?subscribed_fields=messages,messaging_postbacks&access_token=${encodeURIComponent(token)}`,
-              { method: "POST" }
-            ).catch(() => {});
-          }
-        } catch (err) {
-          // Keep user-supplied values if offline
-        }
+        const diag = await verifyAndSubscribeFacebookPage(nextPg);
+        pageDiagnostics.push(diag);
+      } else {
+        nextPg.tokenValid = false;
+        nextPg.tokenError = "No Page Access Token configured";
+        nextPg.webhookSubscribed = false;
       }
       updatedPages.push(nextPg);
     }
@@ -14411,6 +14761,7 @@ app.post("/api/facebook/config", async (req, res) => {
     success: true,
     pages: store.fbPages,
     botSettings: store.fbBotSettings,
+    pageDiagnostics,
     notifications: store.ownerLeadNotifications || [],
   });
 });
@@ -14541,22 +14892,39 @@ app.post("/api/facebook/sync-existing", async (req, res) => {
 
   let importedCount = 0;
   let updatedCount = 0;
-  const pageReports: Array<{ pageName: string; status: string; count: number }> = [];
+  let leadgenImportedCount = 0;
+  const pageReports: Array<{
+    pageName: string;
+    status: string;
+    count: number;
+    leadgenCount?: number;
+    tokenValid?: boolean;
+    errorCode?: number;
+  }> = [];
 
   for (const pg of store.fbPages || []) {
     const token = String(pg.pageAccessToken || "").trim();
     const pageId = String(pg.pageId || "").trim();
     if (!token || !pageId) {
+      pg.tokenValid = false;
+      pg.tokenError = "No Page Access Token configured";
       pageReports.push({
         pageName: pg.pageName,
-        status: "No token configured",
+        status: "No Page Access Token configured",
         count: 0,
+        leadgenCount: 0,
+        tokenValid: false,
       });
       continue;
     }
 
     try {
-      const url = `https://graph.facebook.com/v19.0/${encodeURIComponent(
+      // 1. Pull Lead Ad forms & submissions from this Facebook Page
+      const leadFormsRes = await pullFacebookPageLeadForms(store, pg);
+      leadgenImportedCount += leadFormsRes.imported;
+
+      // 2. Pull Messenger inbox conversations
+      const url = `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(
         pageId
       )}/conversations?fields=participants,updated_time,messages.limit(15){message,from,created_time}&limit=25&access_token=${encodeURIComponent(
         token
@@ -14565,18 +14933,29 @@ app.post("/api/facebook/sync-existing", async (req, res) => {
       const fbData: any = await fbRes.json();
 
       if (fbData?.error) {
-        const errCode = fbData.error.code;
-        const errMsg = fbData.error.message || "Graph API note";
+        const errCode = Number(fbData.error.code || 0);
+        const errMsg = String(fbData.error.message || "Meta Graph API error");
+        const isTokenAuthFailure = errCode === 190 || errCode === 10 || errCode === 200;
+        pg.tokenValid = !isTokenAuthFailure;
+        pg.tokenError = `Meta Error ${errCode || ""}: ${errMsg}`.trim();
+        pg.lastCheckedAt = new Date().toISOString();
         pageReports.push({
           pageName: pg.pageName,
           status:
-            errCode === 298 || errCode === 190 || errCode === 10 || String(errMsg).includes("pages_read_engagement")
-              ? "Webhook Live (New msgs stream automatically; older history requires pages_read_engagement)"
-              : errMsg,
+            errCode === 190
+              ? `❌ Token Rejected by Meta (Error 190): Missing Page permissions or expired token — reconnect fresh Page Access Token in Page Setup.`
+              : `❌ Meta Error ${errCode}: ${errMsg}`,
           count: 0,
+          leadgenCount: leadFormsRes.imported,
+          tokenValid: !isTokenAuthFailure,
+          errorCode: errCode,
         });
         continue;
       }
+
+      pg.tokenValid = true;
+      pg.tokenError = "";
+      pg.lastCheckedAt = new Date().toISOString();
 
       const convos = Array.isArray(fbData?.data) ? fbData.data : [];
       let pageImported = 0;
@@ -14719,19 +15098,22 @@ app.post("/api/facebook/sync-existing", async (req, res) => {
 
       pageReports.push({
         pageName: pg.pageName,
-        status: `Synced ${pageImported} existing conversation(s)`,
+        status: `✅ Synced ${pageImported} Messenger thread(s) & ${leadFormsRes.imported} new Lead Form lead(s)`,
         count: pageImported,
+        leadgenCount: leadFormsRes.imported,
+        tokenValid: true,
       });
     } catch (err: any) {
       pageReports.push({
         pageName: pg.pageName,
         status: err?.message || "Connection note",
         count: 0,
+        leadgenCount: 0,
       });
     }
   }
 
-  // Always sort threads newest first by updatedAt so brand-new clients like Donna Noel are at the very top
+  // Always sort threads newest first by updatedAt
   store.fbMessengerThreads.sort(
     (a: any, b: any) =>
       (new Date(b.updatedAt || b.createdAt || 0).getTime() || 0) -
@@ -14745,7 +15127,9 @@ app.post("/api/facebook/sync-existing", async (req, res) => {
     success: true,
     importedCount,
     updatedCount,
+    leadgenImportedCount,
     pageReports,
+    pages: store.fbPages,
     threads: store.fbMessengerThreads,
     leads: store.adLeads,
     quotes: store.quotes,
@@ -14798,28 +15182,66 @@ app.post("/api/facebook/threads/:threadId/message", async (req, res) => {
 
     // If live Meta Page Access Token is configured, also dispatch outbound via Meta Graph API
     if (matchedPage?.pageAccessToken && thread.psid && !String(thread.psid).startsWith("psid_demo")) {
-      fetch(`https://graph.facebook.com/v19.0/me/messages?access_token=${encodeURIComponent(matchedPage.pageAccessToken)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          recipient: { id: thread.psid },
-          message: { text: replyText },
-        }),
-      }).catch(() => {});
+      try {
+        const sendRes = await fetch(
+          `https://graph.facebook.com/${META_GRAPH_VERSION}/me/messages?access_token=${encodeURIComponent(
+            matchedPage.pageAccessToken
+          )}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              recipient: { id: thread.psid },
+              message: { text: replyText },
+            }),
+          }
+        );
+        const sendJson: any = await sendRes.json().catch(() => ({}));
+        if (!sendRes.ok || sendJson?.error) {
+          matchedPage.lastSendError = `Meta Send Error ${sendJson?.error?.code || sendRes.status}: ${sendJson?.error?.message || "Failed to deliver"}`;
+          if (sendJson?.error?.code === 190) {
+            matchedPage.tokenValid = false;
+            matchedPage.tokenError = matchedPage.lastSendError;
+          }
+          statusNotice = `⚠️ Saved reply locally, but Meta rejected delivery (${matchedPage.lastSendError}). Update Page Access Token in Page Setup.`;
+        } else {
+          matchedPage.lastSendError = "";
+        }
+      } catch (err: any) {
+        matchedPage.lastSendError = err?.message || "Network error sending reply";
+      }
     }
   } else if (role === "owner") {
     // Also send manual owner message out via Meta Graph API if connected
     if (matchedPage?.pageAccessToken && thread.psid && !String(thread.psid).startsWith("psid_demo")) {
-      fetch(`https://graph.facebook.com/v19.0/me/messages?access_token=${encodeURIComponent(matchedPage.pageAccessToken)}`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          recipient: { id: thread.psid },
-          message: { text },
-        }),
-      }).catch(() => {});
+      try {
+        const sendRes = await fetch(
+          `https://graph.facebook.com/${META_GRAPH_VERSION}/me/messages?access_token=${encodeURIComponent(
+            matchedPage.pageAccessToken
+          )}`,
+          {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              recipient: { id: thread.psid },
+              message: { text },
+            }),
+          }
+        );
+        const sendJson: any = await sendRes.json().catch(() => ({}));
+        if (!sendRes.ok || sendJson?.error) {
+          matchedPage.lastSendError = `Meta Send Error ${sendJson?.error?.code || sendRes.status}: ${sendJson?.error?.message || "Failed to deliver"}`;
+          statusNotice = `⚠️ Meta could not deliver reply to Facebook (${matchedPage.lastSendError}). Update Page Access Token in Page Setup.`;
+        } else {
+          matchedPage.lastSendError = "";
+          statusNotice = "✓ Sent manual dispatcher reply to customer in Facebook Messenger!";
+        }
+      } catch {
+        statusNotice = "✓ Saved manual dispatcher reply (Meta Graph API unreachable).";
+      }
+    } else {
+      statusNotice = "✓ Sent manual dispatcher reply!";
     }
-    statusNotice = "✓ Sent manual dispatcher reply to customer in Facebook Messenger!";
   }
 
   if (store.fbBotSettings?.autoSyncToGoogleSheet) {
@@ -15094,6 +15516,7 @@ app.get("/api/facebook/webhook", (req, res) => {
       process.env.APP_TIDYUPSCLEANING_COM_WEBHOOK,
       process.env.FB_WEBHOOK_VERIFY_TOKEN,
       "tidyups_fb_verify_2026",
+      "tidyups-yeg-leads-2026",
     ]
       .filter(Boolean)
       .map((t) => String(t).trim())
@@ -15122,11 +15545,46 @@ app.post("/api/facebook/webhook", async (req, res) => {
       const matchedPage =
         store.fbPages.find((p: any) => p.pageId && String(p.pageId) === incomingPageId) ||
         store.fbPages[0];
+      if (matchedPage) {
+        matchedPage.lastWebhookAt = new Date().toISOString();
+      }
 
+      // A) Handle Facebook Page Lead Ads ("leadgen") real-time webhook events!
+      for (const change of entry.changes || []) {
+        if (change?.field === "leadgen" && change?.value?.leadgen_id) {
+          const leadgenId = String(change.value.leadgen_id);
+          const formId = String(change.value.form_id || "");
+          const token = String(matchedPage?.pageAccessToken || "").trim();
+          if (token) {
+            try {
+              const leadRes = await fetch(
+                `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(
+                  leadgenId
+                )}?fields=id,created_time,field_data,ad_id,ad_name,campaign_id,campaign_name,form_id&access_token=${encodeURIComponent(
+                  token
+                )}`
+              );
+              const leadJson: any = await leadRes.json();
+              if (leadJson?.error) {
+                matchedPage.tokenValid = false;
+                matchedPage.tokenError = `Meta Leadgen Fetch Error ${leadJson.error.code || ""}: ${leadJson.error.message || ""}`.trim();
+              } else if (leadJson?.id) {
+                await ingestMetaLeadgenRecord(store, matchedPage, leadJson, formId ? `Form ${formId}` : "");
+              }
+            } catch (err: any) {
+              console.warn("FB Leadgen fetch error:", err?.message);
+            }
+          }
+        }
+      }
+
+      // B) Handle Facebook Messenger incoming messages & postbacks
       for (const webhookEvent of entry.messaging || []) {
         const senderPsid = String(webhookEvent?.sender?.id || "");
         const messageId = String(webhookEvent?.message?.mid || `fbm-${Date.now()}-live`);
-        const messageText = String(webhookEvent?.message?.text || "").trim();
+        const messageText = String(
+          webhookEvent?.message?.text || webhookEvent?.postback?.title || webhookEvent?.postback?.payload || ""
+        ).trim();
         if (!senderPsid || !messageText || webhookEvent?.message?.is_echo) continue;
         if (fbInFlightPsids.has(senderPsid)) continue;
 
@@ -15197,19 +15655,35 @@ app.post("/api/facebook/webhook", async (req, res) => {
             });
 
             if (matchedPage.pageAccessToken) {
-              await fetch(
-                `https://graph.facebook.com/v19.0/me/messages?access_token=${encodeURIComponent(
-                  matchedPage.pageAccessToken
-                )}`,
-                {
-                  method: "POST",
-                  headers: { "Content-Type": "application/json" },
-                  body: JSON.stringify({
-                    recipient: { id: senderPsid },
-                    message: { text: replyText },
-                  }),
+              try {
+                const sendRes = await fetch(
+                  `https://graph.facebook.com/${META_GRAPH_VERSION}/me/messages?access_token=${encodeURIComponent(
+                    matchedPage.pageAccessToken
+                  )}`,
+                  {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                      recipient: { id: senderPsid },
+                      message: { text: replyText },
+                    }),
+                  }
+                );
+                const sendJson: any = await sendRes.json().catch(() => ({}));
+                if (!sendRes.ok || sendJson?.error) {
+                  matchedPage.lastSendError = `Meta Send Error ${sendJson?.error?.code || sendRes.status}: ${sendJson?.error?.message || "Failed"}`;
+                  if (sendJson?.error?.code === 190) {
+                    matchedPage.tokenValid = false;
+                    matchedPage.tokenError = matchedPage.lastSendError;
+                  }
+                } else {
+                  matchedPage.lastSendError = "";
+                  matchedPage.tokenValid = true;
+                  matchedPage.tokenError = "";
                 }
-              ).catch(() => {});
+              } catch (err: any) {
+                matchedPage.lastSendError = err?.message || "Network error sending Messenger reply";
+              }
             }
           }
 
@@ -15231,14 +15705,14 @@ app.post("/api/facebook/webhook", async (req, res) => {
   }
 });
 
-// 24/7 Server-Side Background Monitor for All 3 Facebook Pages (Runs even when owner's app/computer is closed)
+// 24/7 Server-Side Background Monitor for All 3 Facebook Pages (Messenger + Lead Ad Forms)
 async function runFacebook24x7BackgroundMonitor() {
   try {
     const store = loadStore("tidyups");
     ensureFbStoreInitialized(store);
     let storeModified = false;
 
-    // First, ensure any existing Facebook Messenger threads with contact info are synced to the 7-Tab Clean Leads Sheet & Jobber automatically
+    // First, ensure any existing Facebook Messenger threads with contact info are synced to the Clean Leads Sheet
     for (const existingThread of store.fbMessengerThreads || []) {
       const ext = existingThread?.extracted || {};
       if ((ext.phone || ext.email) && !existingThread.syncedQuoteNumber) {
@@ -15255,15 +15729,33 @@ async function runFacebook24x7BackgroundMonitor() {
       try {
         const token = String(pg.pageAccessToken || "").trim();
         const pageId = String(pg.pageId || "").trim();
-        if (!token || !pageId || pg.autoReplyEnabled === false) continue;
+        if (!token || !pageId) continue;
 
-        const url = `https://graph.facebook.com/v19.0/${encodeURIComponent(
+        // 1. Poll Facebook Page Lead Ad Forms (always runs even if Messenger auto-reply is paused)
+        const formsRes = await pullFacebookPageLeadForms(store, pg);
+        if (formsRes.imported > 0) storeModified = true;
+
+        // 2. Poll Messenger Conversations
+        const url = `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(
           pageId
         )}/conversations?fields=participants,updated_time,messages.limit(5){message,from,created_time}&limit=10&access_token=${encodeURIComponent(
           token
         )}`;
         const fbRes = await fetch(url);
         const fbData: any = await fbRes.json();
+        if (fbData?.error) {
+          const errCode = Number(fbData.error.code || 0);
+          if (errCode === 190 || errCode === 10 || errCode === 200) {
+            pg.tokenValid = false;
+            pg.tokenError = `Meta Error ${errCode}: ${fbData.error.message || "Invalid/Expired Page Access Token"}`;
+            pg.lastCheckedAt = new Date().toISOString();
+            storeModified = true;
+          }
+          continue;
+        }
+        pg.tokenValid = true;
+        pg.tokenError = "";
+        pg.lastCheckedAt = new Date().toISOString();
         if (!Array.isArray(fbData?.data)) continue;
 
         for (const convo of fbData.data) {
@@ -15395,19 +15887,29 @@ async function runFacebook24x7BackgroundMonitor() {
               timestamp: new Date().toISOString(),
             });
 
-            await fetch(
-              `https://graph.facebook.com/v19.0/me/messages?access_token=${encodeURIComponent(
-                token
-              )}`,
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({
-                  recipient: { id: psid },
-                  message: { text: replyText },
-                }),
+            if (pg.autoReplyEnabled !== false) {
+              const sendRes = await fetch(
+                `https://graph.facebook.com/${META_GRAPH_VERSION}/me/messages?access_token=${encodeURIComponent(
+                  token
+                )}`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({
+                    recipient: { id: psid },
+                    message: { text: replyText },
+                  }),
+                }
+              ).catch(() => null);
+              if (sendRes) {
+                const sendJson: any = await sendRes.json().catch(() => ({}));
+                if (!sendRes.ok || sendJson?.error) {
+                  pg.lastSendError = `Meta Send Error ${sendJson?.error?.code || sendRes.status}: ${sendJson?.error?.message || "Failed"}`;
+                } else {
+                  pg.lastSendError = "";
+                }
               }
-            ).catch(() => {});
+            }
 
             if (store.fbBotSettings?.autoSyncToGoogleSheet) {
               await syncFbThreadToSheetAndOptionallyJobber(store, thread, false);

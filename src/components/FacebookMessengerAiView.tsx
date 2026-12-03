@@ -45,6 +45,15 @@ export interface FbPageConfig {
   secretEnvName?: string;
   secretConnected?: boolean;
   autoReplyEnabled: boolean;
+  tokenValid?: boolean;
+  tokenError?: string;
+  webhookSubscribed?: boolean;
+  webhookSubscribeError?: string;
+  conversationsAccessible?: boolean;
+  leadFormsAccessible?: boolean;
+  leadFormsCount?: number;
+  lastSendError?: string;
+  lastCheckedAt?: string;
 }
 
 export interface FbBotSettings {
@@ -174,6 +183,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
   const [importCustomerMsg, setImportCustomerMsg] = useState<string>('');
   const [statusBanner, setStatusBanner] = useState<{ tone: 'success' | 'info' | 'warning'; text: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [isDiagnosing, setIsDiagnosing] = useState<boolean>(false);
 
   // Microphone Voice Dictation State (for both Lead Info & Sync and Messenger Chat Box)
   const [voiceMode, setVoiceMode] = useState<'NONE' | 'LEAD_INFO' | 'CHAT_MESSAGE'>('NONE');
@@ -217,15 +227,18 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
     })
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
-        if (data?.success && Array.isArray(data.threads)) {
-          setThreads(data.threads);
-          setSelectedThreadId((prev) => {
-            if (prev && data.threads.some((t: any) => t.id === prev)) return prev;
-            const donna = data.threads.find((t: any) =>
-              String(t?.customerName || '').toLowerCase().includes('donna')
-            );
-            return donna?.id || data.threads[0]?.id || '';
-          });
+        if (data?.success) {
+          if (Array.isArray(data.pages)) setPages(data.pages);
+          if (Array.isArray(data.threads)) {
+            setThreads(data.threads);
+            setSelectedThreadId((prev) => {
+              if (prev && data.threads.some((t: any) => t.id === prev)) return prev;
+              const donna = data.threads.find((t: any) =>
+                String(t?.customerName || '').toLowerCase().includes('donna')
+              );
+              return donna?.id || data.threads[0]?.id || '';
+            });
+          }
           if (data.leads && onLeadsUpdated) onLeadsUpdated(data.leads);
           if (data.quotes && onQuotesUpdated) onQuotesUpdated(data.quotes);
           if (data.clients && onClientsUpdated) onClientsUpdated(data.clients);
@@ -427,7 +440,42 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
     }
   };
 
-  const handleSaveConfig = async (updatedPages = pages, updatedBot = botSettings) => {
+  const handleRunDiagnostics = async () => {
+    if (isDiagnosing) return;
+    setIsDiagnosing(true);
+    try {
+      const res = await fetch(`/api/facebook/diagnose?project=${projectId}`);
+      const data = await res.json();
+      if (Array.isArray(data.pages)) setPages(data.pages);
+      const diags = Array.isArray(data.diagnostics) ? data.diagnostics : [];
+      const failed = diags.filter((d: any) => !d.tokenValid);
+      if (diags.length > 0 && failed.length === 0) {
+        const subCount = diags.filter((d: any) => d.webhookSubscribed).length;
+        setStatusBanner({
+          tone: 'success',
+          text: `✓ All ${diags.length} Facebook Page Access Tokens verified with Meta (${subCount}/${diags.length} subscribed for Messenger + Lead Ads)!`,
+        });
+      } else if (failed.length > 0) {
+        const firstErr = failed[0]?.tokenError || 'Meta rejected Page Access Token (Error 190)';
+        setStatusBanner({
+          tone: 'warning',
+          text: `⚠️ ${failed.length}/${diags.length} Facebook Page token(s) failed Meta verification: ${firstErr}. Open Page Setup to paste fresh Page Access Tokens.`,
+        });
+      }
+    } catch (e: any) {
+      setStatusBanner({
+        tone: 'warning',
+        text: `Could not test Facebook tokens: ${e?.message || 'Network error'}`,
+      });
+    } finally {
+      setIsDiagnosing(false);
+    }
+  };
+
+  const handleSaveConfig = async (
+    updatedPages = pages,
+    updatedBot = botSettings
+  ): Promise<{ allTokensValid: boolean }> => {
     setIsSavingConfig(true);
     try {
       const res = await fetch(`/api/facebook/config?project=${projectId}`, {
@@ -443,16 +491,33 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
         if (data.pages) setPages(data.pages);
         if (data.botSettings) setBotSettings(data.botSettings);
         if (Array.isArray(data.notifications)) setNotifications(data.notifications);
+
+        const returnedPages: FbPageConfig[] = Array.isArray(data.pages) ? data.pages : [];
+        const failedPages = returnedPages.filter(
+          (p) => p.tokenValid === false || Boolean(p.tokenError)
+        );
+        if (failedPages.length > 0) {
+          setStatusBanner({
+            tone: 'warning',
+            text: `⚠️ Settings saved, but Meta rejected ${failedPages.length} Page token(s): ${
+              failedPages[0]?.tokenError || 'Missing Page permissions or expired token (Error 190)'
+            }`,
+          });
+          return { allTokensValid: false };
+        }
         setStatusBanner({
           tone: 'success',
-          text: '✓ Saved AI Messenger Bot (No-Price Info-Gathering Mode), Draft Quote & SMS Alert Settings!',
+          text: '✓ Saved & verified Facebook Pages (Messenger + Lead Ads subscribed) and AI Bot settings!',
         });
+        return { allTokensValid: true };
       }
+      return { allTokensValid: false };
     } catch (e: any) {
       setStatusBanner({
         tone: 'warning',
         text: `Could not save config: ${e?.message || 'Network error'}`,
       });
+      return { allTokensValid: false };
     } finally {
       setIsSavingConfig(false);
     }
@@ -496,6 +561,9 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
         headers: { 'Content-Type': 'application/json' },
       });
       const data = await res.json();
+      if (Array.isArray(data.pages)) {
+        setPages(data.pages);
+      }
       if (Array.isArray(data.threads)) {
         setThreads(data.threads);
         if (!selectedThreadId && data.threads[0]?.id) {
@@ -503,18 +571,27 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
         }
       }
       if (data.leads && onLeadsUpdated) onLeadsUpdated(data.leads);
-      const summaryText = Array.isArray(data.pageReports)
-        ? data.pageReports.map((r: any) => `${r.pageName}: ${r.status}`).join(' • ')
-        : '';
-      if (data.importedCount > 0 || data.updatedCount > 0) {
+      if (data.quotes && onQuotesUpdated) onQuotesUpdated(data.quotes);
+      if (data.clients && onClientsUpdated) onClientsUpdated(data.clients);
+      const reports = Array.isArray(data.pageReports) ? data.pageReports : [];
+      const summaryText = reports.map((r: any) => `${r.pageName}: ${r.status}`).join(' • ');
+      const hasTokenFailures = reports.some((r: any) => r.tokenValid === false);
+      const leadgenCount = Number(data.leadgenImportedCount || 0);
+
+      if (hasTokenFailures) {
+        setStatusBanner({
+          tone: 'warning',
+          text: `⚠️ Facebook sync blocked by invalid Page Access Token(s): ${summaryText}`,
+        });
+      } else if (data.importedCount > 0 || data.updatedCount > 0 || leadgenCount > 0) {
         setStatusBanner({
           tone: 'success',
-          text: `✓ Pulled ${data.importedCount} new and ${data.updatedCount} updated conversation(s) from your 3 Facebook Pages! (${summaryText})`,
+          text: `✓ Synced ${leadgenCount} Lead Form submission(s), ${data.importedCount} new DM(s), and ${data.updatedCount} updated conversation(s) across your 3 Facebook Pages! (${summaryText})`,
         });
       } else {
         setStatusBanner({
           tone: 'info',
-          text: `Checked all 3 Facebook Pages: ${summaryText || 'All new customer messages arrive automatically via live webhook.'}`,
+          text: `Checked all 3 Facebook Pages (Messenger + Lead Forms): ${summaryText || 'All caught up.'}`,
         });
       }
     } catch (err: any) {
@@ -770,9 +847,31 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
               <h1 className="text-base sm:text-lg font-black text-white tracking-tight">
                 Facebook Messenger AI Agent (3-Page Ad &amp; DM Monitor)
               </h1>
-              <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-mono font-bold text-emerald-300">
-                All 3 Facebook Pages Live • App ID: 997522660032668
-              </span>
+              {(() => {
+                const invalidCount = pages.filter(
+                  (p) => p.tokenValid === false || Boolean(p.tokenError)
+                ).length;
+                const verifiedCount = pages.filter((p) => p.tokenValid === true).length;
+                if (invalidCount > 0) {
+                  return (
+                    <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-[10px] font-mono font-bold text-rose-200">
+                      🔴 {invalidCount}/{pages.length} Page Token(s) Rejected by Meta • App ID: 997522660032668
+                    </span>
+                  );
+                }
+                if (verifiedCount === pages.length && pages.length > 0) {
+                  return (
+                    <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[10px] font-mono font-bold text-emerald-300">
+                      🟢 All {verifiedCount} Facebook Pages Verified • App ID: 997522660032668
+                    </span>
+                  );
+                }
+                return (
+                  <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-mono font-bold text-amber-300">
+                    🟡 {verifiedCount}/{pages.length} Pages Verified • App ID: 997522660032668
+                  </span>
+                );
+              })()}
               <span className="px-2 py-0.5 rounded-full bg-amber-500/15 border border-amber-500/30 text-[10px] font-extrabold text-amber-300">
                 💬 Natural Step-by-Step Chat • No Prices Shared • Booking Link Ready
               </span>
@@ -792,7 +891,18 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
             className="px-2.5 py-1.5 rounded-xl bg-indigo-600/25 hover:bg-indigo-600/40 border border-indigo-400/40 text-indigo-200 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
           >
             <RefreshCw className={`w-3.5 h-3.5 ${isPullingExisting ? 'animate-spin' : ''}`} />
-            <span>{isPullingExisting ? 'Checking 3 Pages...' : 'Sync FB Inbox'}</span>
+            <span>{isPullingExisting ? 'Syncing 3 Pages...' : 'Sync Leads & DMs'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleRunDiagnostics}
+            disabled={isDiagnosing}
+            className="px-2.5 py-1.5 rounded-xl bg-amber-600/20 hover:bg-amber-600/35 border border-amber-400/40 text-amber-200 text-xs font-extrabold flex items-center gap-1.5 cursor-pointer"
+            title="Live-test all 3 Facebook Page Access Tokens & Webhook Subscriptions with Meta"
+          >
+            <Zap className={`w-3.5 h-3.5 ${isDiagnosing ? 'animate-pulse' : ''}`} />
+            <span>{isDiagnosing ? 'Testing Meta...' : 'Re-Test Tokens'}</span>
           </button>
 
           {onNavigateToMasterHub && (
@@ -861,62 +971,135 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
         </div>
       )}
 
-      {/* 3 Facebook Pages Status Strip */}
-      <div className="px-4 sm:px-6 py-2 bg-[#0A0F1A] border-b border-white/10 grid grid-cols-1 md:grid-cols-3 gap-2 shrink-0">
-        {pages.map((pg, idx) => (
-          <div
-            key={pg.id}
-            className="px-2.5 py-2 rounded-xl bg-slate-900/90 border border-white/10 flex items-center justify-between gap-2"
-          >
-            <div className="flex items-center gap-2 min-w-0">
-              <span
-                className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase shrink-0 ${getPageBadgeColor(
-                  pg.id
-                )}`}
-              >
-                Page #{idx + 1}
-              </span>
-              <div className="min-w-0">
-                <div className="text-xs font-extrabold text-white truncate" title={pg.pageName}>
-                  {pg.pageName}
-                </div>
-                <div className="text-[10px] text-emerald-300 font-mono truncate">
-                  {pg.pageAccessToken
-                    ? `🟢 Live (ID: ${pg.pageId})`
-                    : '🔵 Webhook Ready'}
-                </div>
-              </div>
+      {/* Meta Token Diagnostic Warning Banner */}
+      {pages.some((p) => p.tokenValid === false || Boolean(p.tokenError) || Boolean(p.lastSendError)) && (
+        <div className="px-4 sm:px-6 py-2.5 bg-rose-950/90 border-b border-rose-500/40 flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="flex items-start gap-2.5 min-w-0">
+            <AlertCircle className="w-4 h-4 text-rose-300 shrink-0 mt-0.5" />
+            <div className="text-xs text-rose-100 leading-snug">
+              <span className="font-black text-rose-200">
+                Action Required — Meta Rejected Your Facebook Page Access Token(s):
+              </span>{' '}
+              Facebook Lead Ad syncing and Messenger AI bot replies are blocked until fresh{' '}
+              <strong className="text-white">Page Access Tokens</strong> (with{' '}
+              <code className="text-[11px] bg-black/30 px-1 rounded">pages_messaging</code>,{' '}
+              <code className="text-[11px] bg-black/30 px-1 rounded">pages_manage_metadata</code>,{' '}
+              <code className="text-[11px] bg-black/30 px-1 rounded">pages_read_engagement</code>,{' '}
+              <code className="text-[11px] bg-black/30 px-1 rounded">leads_retrieval</code>) are pasted in{' '}
+              <strong className="text-white">Page Setup</strong>.
             </div>
-
+          </div>
+          <div className="flex items-center gap-2 shrink-0">
             <button
               type="button"
-              onClick={() => {
-                const nextPages = pages.map((p) =>
-                  p.id === pg.id ? { ...p, autoReplyEnabled: !p.autoReplyEnabled } : p
-                );
-                setPages(nextPages);
-                handleSaveConfig(nextPages, botSettings);
-              }}
-              className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold flex items-center gap-1 cursor-pointer border shrink-0 ${
-                pg.autoReplyEnabled
-                  ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
-                  : 'bg-slate-800 border-white/10 text-slate-400'
-              }`}
+              onClick={() => setPopupModal('WEBHOOK_SETUP')}
+              className="px-3 py-1.5 rounded-lg bg-rose-600 hover:bg-rose-500 text-white text-xs font-black cursor-pointer shadow"
             >
-              {pg.autoReplyEnabled ? (
-                <>
-                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
-                  <span>AI ON</span>
-                </>
-              ) : (
-                <>
-                  <PauseCircle className="w-3 h-3 text-amber-400" />
-                  <span>Paused</span>
-                </>
-              )}
+              Fix Page Tokens in Page Setup
+            </button>
+            <button
+              type="button"
+              onClick={handleRunDiagnostics}
+              disabled={isDiagnosing}
+              className="px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-rose-400/30 text-rose-200 text-xs font-bold cursor-pointer"
+            >
+              {isDiagnosing ? 'Testing...' : 'Re-Test All 3 Pages'}
             </button>
           </div>
-        ))}
+        </div>
+      )}
+
+      {/* 3 Facebook Pages Status Strip */}
+      <div className="px-4 sm:px-6 py-2 bg-[#0A0F1A] border-b border-white/10 grid grid-cols-1 md:grid-cols-3 gap-2 shrink-0">
+        {pages.map((pg, idx) => {
+          const hasErr = pg.tokenValid === false || Boolean(pg.tokenError);
+          const isVerified = pg.tokenValid === true && !pg.tokenError;
+          return (
+            <div
+              key={pg.id}
+              className={`px-2.5 py-2 rounded-xl bg-slate-900/90 border flex items-center justify-between gap-2 ${
+                hasErr
+                  ? 'border-rose-500/50'
+                  : isVerified
+                  ? 'border-emerald-500/30'
+                  : 'border-white/10'
+              }`}
+            >
+              <div className="flex items-center gap-2 min-w-0">
+                <span
+                  className={`px-2 py-0.5 rounded-md text-[10px] font-black uppercase shrink-0 ${getPageBadgeColor(
+                    pg.id
+                  )}`}
+                >
+                  Page #{idx + 1}
+                </span>
+                <div className="min-w-0">
+                  <div className="text-xs font-extrabold text-white truncate" title={pg.pageName}>
+                    {pg.pageName}
+                  </div>
+                  {hasErr ? (
+                    <button
+                      type="button"
+                      onClick={() => setPopupModal('WEBHOOK_SETUP')}
+                      title={pg.tokenError || 'Token rejected by Meta — click to reconnect in Page Setup'}
+                      className="text-[10px] text-rose-300 hover:text-rose-200 font-mono truncate text-left underline decoration-dotted cursor-pointer block max-w-full"
+                    >
+                      🔴 Token Error — Reconnect (ID: {pg.pageId})
+                    </button>
+                  ) : isVerified ? (
+                    <div
+                      className="text-[10px] text-emerald-300 font-mono truncate"
+                      title={`Verified with Meta${pg.webhookSubscribed ? ' • Messenger + Leadgen Subscribed' : ''}`}
+                    >
+                      🟢 Live &amp; Verified (ID: {pg.pageId}
+                      {pg.webhookSubscribed ? ' • Subscribed' : ''})
+                    </div>
+                  ) : pg.pageAccessToken ? (
+                    <div className="text-[10px] text-amber-300 font-mono truncate">
+                      🟡 Token Saved — Click Re-Test (ID: {pg.pageId})
+                    </div>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() => setPopupModal('WEBHOOK_SETUP')}
+                      className="text-[10px] text-slate-400 hover:text-blue-300 font-mono truncate text-left underline cursor-pointer"
+                    >
+                      ⚪ No Token — Open Page Setup
+                    </button>
+                  )}
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  const nextPages = pages.map((p) =>
+                    p.id === pg.id ? { ...p, autoReplyEnabled: !p.autoReplyEnabled } : p
+                  );
+                  setPages(nextPages);
+                  handleSaveConfig(nextPages, botSettings);
+                }}
+                className={`px-2.5 py-1 rounded-lg text-[10px] font-extrabold flex items-center gap-1 cursor-pointer border shrink-0 ${
+                  pg.autoReplyEnabled
+                    ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-300'
+                    : 'bg-slate-800 border-white/10 text-slate-400'
+                }`}
+              >
+                {pg.autoReplyEnabled ? (
+                  <>
+                    <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                    <span>AI ON</span>
+                  </>
+                ) : (
+                  <>
+                    <PauseCircle className="w-3 h-3 text-amber-400" />
+                    <span>Paused</span>
+                  </>
+                )}
+              </button>
+            </div>
+          );
+        })}
       </div>
 
       {/* Main 3-Column Workspace */}
@@ -1973,66 +2156,175 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
               <div className="space-y-4 text-xs">
                 <div className="p-3.5 rounded-2xl bg-slate-900/90 border border-blue-500/30 space-y-2.5">
                   <div className="font-black text-blue-300 uppercase">
-                    Meta Webhook &amp; Privacy URLs (App ID: 997522660032668)
+                    Meta Webhook &amp; Verify Token (App ID: 997522660032668)
                   </div>
                   <div className="grid grid-cols-1 gap-2">
-                    <div className="flex items-center gap-1.5">
-                      <input
-                        type="text"
-                        readOnly
-                        value={webhookUrl}
-                        className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/15 font-mono text-[11px] text-emerald-300"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleCopyText('webhook', webhookUrl)}
-                        className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold cursor-pointer"
-                      >
-                        {copiedKey === 'webhook' ? 'Copied' : 'Copy Webhook'}
-                      </button>
+                    <div className="space-y-1">
+                      <div className="text-[10px] font-bold uppercase text-slate-400">
+                        Callback Webhook URL (Subscribe to: messages, messaging_postbacks, leadgen)
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          readOnly
+                          value={webhookUrl}
+                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/15 font-mono text-[11px] text-emerald-300"
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleCopyText('webhook', webhookUrl)}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold cursor-pointer shrink-0"
+                        >
+                          {copiedKey === 'webhook' ? 'Copied' : 'Copy URL'}
+                        </button>
+                      </div>
                     </div>
+
+                    <div className="space-y-1">
+                      <div className="text-[10px] font-bold uppercase text-slate-400">
+                        Verify Token
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type="text"
+                          readOnly
+                          value={botSettings.verifyToken || 'tidyups_fb_verify_2026'}
+                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/15 font-mono text-[11px] text-blue-300"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            handleCopyText(
+                              'verifyToken',
+                              botSettings.verifyToken || 'tidyups_fb_verify_2026'
+                            )
+                          }
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-white text-[11px] font-bold cursor-pointer shrink-0"
+                        >
+                          {copiedKey === 'verifyToken' ? 'Copied' : 'Copy Token'}
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="p-2.5 rounded-xl bg-slate-950/90 border border-amber-500/30 text-[11px] text-slate-300 space-y-1">
+                    <div className="font-bold text-amber-300">
+                      How to generate valid Page Access Tokens (fixes Meta Error 190):
+                    </div>
+                    <ol className="list-decimal list-inside space-y-0.5 text-slate-300">
+                      <li>
+                        Open Meta Business Settings → System Users (or Graph API Explorer for App{' '}
+                        <code className="text-blue-300">997522660032668</code>) and assign all 3
+                        Facebook Pages.
+                      </li>
+                      <li>
+                        Grant permissions:{' '}
+                        <code className="text-emerald-300">
+                          pages_show_list, pages_messaging, pages_manage_metadata,
+                          pages_read_engagement, leads_retrieval, pages_manage_ads
+                        </code>
+                        .
+                      </li>
+                      <li>
+                        Generate a <strong className="text-white">Page Access Token</strong> for
+                        each page below, paste it in, and click{' '}
+                        <strong className="text-white">Save, Verify &amp; Subscribe</strong>.
+                      </li>
+                    </ol>
                   </div>
                 </div>
 
-                {pages.map((pg, idx) => (
-                  <div
-                    key={pg.id}
-                    className="p-3.5 rounded-2xl bg-slate-900/90 border border-emerald-500/30 space-y-2"
-                  >
-                    <div className="font-black text-white flex items-center justify-between">
-                      <span>
-                        Page #{idx + 1}: {pg.pageName}
-                      </span>
-                      <span className="text-[10px] font-mono text-emerald-300">
-                        ID: {pg.pageId}
-                      </span>
+                {pages.map((pg, idx) => {
+                  const hasErr = pg.tokenValid === false || Boolean(pg.tokenError);
+                  const isVerified = pg.tokenValid === true && !pg.tokenError;
+                  return (
+                    <div
+                      key={pg.id}
+                      className={`p-3.5 rounded-2xl bg-slate-900/90 border space-y-2 ${
+                        hasErr
+                          ? 'border-rose-500/50'
+                          : isVerified
+                          ? 'border-emerald-500/40'
+                          : 'border-white/15'
+                      }`}
+                    >
+                      <div className="font-black text-white flex items-center justify-between gap-2 flex-wrap">
+                        <span>
+                          Page #{idx + 1}: {pg.pageName}
+                        </span>
+                        <div className="flex items-center gap-2">
+                          {isVerified ? (
+                            <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-[10px] font-bold text-emerald-300">
+                              ✓ Verified
+                              {pg.webhookSubscribed ? ' • Subscribed (DM + Leadgen)' : ''}
+                            </span>
+                          ) : hasErr ? (
+                            <span className="px-2 py-0.5 rounded-full bg-rose-500/20 border border-rose-500/40 text-[10px] font-bold text-rose-200">
+                              ✕ Rejected by Meta
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded-full bg-slate-800 border border-white/10 text-[10px] font-bold text-slate-300">
+                              Not Tested Yet
+                            </span>
+                          )}
+                          <span className="text-[10px] font-mono text-emerald-300">
+                            ID: {pg.pageId}
+                          </span>
+                        </div>
+                      </div>
+                      <input
+                        type="password"
+                        value={pg.pageAccessToken}
+                        onChange={(e) => {
+                          const next = pages.map((p) =>
+                            p.id === pg.id
+                              ? { ...p, pageAccessToken: e.target.value, tokenError: '', tokenValid: undefined }
+                              : p
+                          );
+                          setPages(next);
+                        }}
+                        placeholder="Paste fresh Meta Page Access Token (EAA...)..."
+                        className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/15 text-white font-mono text-[11px]"
+                      />
+                      {pg.tokenError && (
+                        <div className="text-[11px] text-rose-300 bg-rose-950/60 border border-rose-500/30 rounded-lg px-2.5 py-1.5">
+                          {pg.tokenError}
+                        </div>
+                      )}
+                      {pg.webhookSubscribeError && !pg.tokenError && (
+                        <div className="text-[11px] text-amber-300 bg-amber-950/50 border border-amber-500/30 rounded-lg px-2.5 py-1.5">
+                          Webhook subscribe note: {pg.webhookSubscribeError}
+                        </div>
+                      )}
                     </div>
-                    <input
-                      type="password"
-                      value={pg.pageAccessToken}
-                      onChange={(e) => {
-                        const next = pages.map((p) =>
-                          p.id === pg.id ? { ...p, pageAccessToken: e.target.value } : p
-                        );
-                        setPages(next);
-                      }}
-                      placeholder="Meta Page Access Token..."
-                      className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/15 text-white font-mono text-[11px]"
-                    />
-                  </div>
-                ))}
+                  );
+                })}
 
-                <button
-                  type="button"
-                  onClick={async () => {
-                    await handleSaveConfig(pages, botSettings);
-                    setPopupModal('NONE');
-                  }}
-                  disabled={isSavingConfig}
-                  className="w-full py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs cursor-pointer"
-                >
-                  Save Page Configuration &amp; Close
-                </button>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handleRunDiagnostics}
+                    disabled={isDiagnosing || isSavingConfig}
+                    className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-amber-200 font-black text-xs cursor-pointer shrink-0"
+                  >
+                    {isDiagnosing ? 'Testing...' : 'Test All 3 Tokens'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={async () => {
+                      const result = await handleSaveConfig(pages, botSettings);
+                      if (result.allTokensValid) {
+                        setPopupModal('NONE');
+                      }
+                    }}
+                    disabled={isSavingConfig}
+                    className="flex-1 py-2.5 px-4 rounded-xl bg-blue-600 hover:bg-blue-500 text-white font-black text-xs cursor-pointer"
+                  >
+                    {isSavingConfig
+                      ? 'Verifying & Subscribing...'
+                      : 'Save, Verify & Subscribe All 3 Pages (Messenger + Lead Ads)'}
+                  </button>
+                </div>
               </div>
             )}
           </div>
