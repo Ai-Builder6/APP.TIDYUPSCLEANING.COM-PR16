@@ -13376,6 +13376,17 @@ const DEFAULT_FB_PAGES = [
     secretConnected: Boolean(process.env.FACEBOOK_PAGE_3_TIDYUPS || process.env.FB_PAGE_3_TOKEN),
     autoReplyEnabled: true,
   },
+  {
+    id: "page_4",
+    pageId: process.env.FB_PAGE_4_ID || "",
+    pageName: "TidyUps Booking (fb.com/tidyupsbooking)",
+    pageUrl: "https://www.facebook.com/tidyupsbooking",
+    adCampaignLabel: "TidyUps Booking Page Ads & DMs",
+    pageAccessToken: process.env.FACEBOOK_PAGE_4_BOOKING || process.env.FB_PAGE_4_TOKEN || "",
+    secretEnvName: "FACEBOOK_PAGE_4_BOOKING",
+    secretConnected: Boolean(process.env.FACEBOOK_PAGE_4_BOOKING || process.env.FB_PAGE_4_TOKEN),
+    autoReplyEnabled: true,
+  },
 ];
 
 const DEFAULT_FB_BOT_SETTINGS = {
@@ -14772,12 +14783,9 @@ app.post("/api/facebook/threads/new-simulation", async (req, res) => {
   const store = loadStore(projectId);
   ensureFbStoreInitialized(store);
 
-  const pageSlotId =
-    req.body?.pageSlotId === "page_3"
-      ? "page_3"
-      : req.body?.pageSlotId === "page_2"
-      ? "page_2"
-      : "page_1";
+  const pageSlotId = ["page_1", "page_2", "page_3", "page_4"].includes(req.body?.pageSlotId)
+    ? req.body.pageSlotId
+    : "page_1";
   const matchedPage =
     store.fbPages.find((p: any) => p.id === pageSlotId) || store.fbPages[0];
   const customerName = (req.body?.customerName || "Facebook Messenger Customer").trim();
@@ -14904,13 +14912,26 @@ app.post("/api/facebook/sync-existing", async (req, res) => {
 
   for (const pg of store.fbPages || []) {
     const token = String(pg.pageAccessToken || "").trim();
-    const pageId = String(pg.pageId || "").trim();
-    if (!token || !pageId) {
+    if (!token) {
       pg.tokenValid = false;
       pg.tokenError = "No Page Access Token configured";
       pageReports.push({
         pageName: pg.pageName,
         status: "No Page Access Token configured",
+        count: 0,
+        leadgenCount: 0,
+        tokenValid: false,
+      });
+      continue;
+    }
+    if (!String(pg.pageId || "").trim()) {
+      await verifyAndSubscribeFacebookPage(pg);
+    }
+    const pageId = String(pg.pageId || "").trim();
+    if (!pageId) {
+      pageReports.push({
+        pageName: pg.pageName,
+        status: pg.tokenError || "Missing Page ID (paste valid Page Access Token to auto-detect)",
         count: 0,
         leadgenCount: 0,
         tokenValid: false,

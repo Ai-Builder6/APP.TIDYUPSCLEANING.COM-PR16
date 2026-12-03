@@ -40,6 +40,7 @@ export interface FbPageConfig {
   id: string;
   pageId: string;
   pageName: string;
+  pageUrl?: string;
   adCampaignLabel: string;
   pageAccessToken: string;
   secretEnvName?: string;
@@ -114,7 +115,7 @@ export interface FbChatMessage {
 
 export interface FbMessengerThread {
   id: string;
-  pageSlotId: 'page_1' | 'page_2' | 'page_3';
+  pageSlotId: 'page_1' | 'page_2' | 'page_3' | 'page_4';
   pageName: string;
   psid: string;
   customerName: string;
@@ -168,7 +169,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
   const [isTestingAlert, setIsTestingAlert] = useState<boolean>(false);
   const [threads, setThreads] = useState<FbMessengerThread[]>([]);
   const [selectedThreadId, setSelectedThreadId] = useState<string>('');
-  const [pageFilter, setPageFilter] = useState<'ALL' | 'page_1' | 'page_2' | 'page_3'>('ALL');
+  const [pageFilter, setPageFilter] = useState<'ALL' | 'page_1' | 'page_2' | 'page_3' | 'page_4'>('ALL');
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [popupModal, setPopupModal] = useState<'NONE' | 'TWEAK_AI' | 'WEBHOOK_SETUP'>('NONE');
   const [composerMode, setComposerMode] = useState<'SIMULATE_CUSTOMER' | 'OWNER_REPLY'>('OWNER_REPLY');
@@ -178,7 +179,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
   const [isSyncingThread, setIsSyncingThread] = useState<boolean>(false);
   const [isPullingExisting, setIsPullingExisting] = useState<boolean>(false);
   const [showImportExistingModal, setShowImportExistingModal] = useState<boolean>(false);
-  const [importPageSlot, setImportPageSlot] = useState<'page_1' | 'page_2' | 'page_3'>('page_1');
+  const [importPageSlot, setImportPageSlot] = useState<'page_1' | 'page_2' | 'page_3' | 'page_4'>('page_1');
   const [importCustomerName, setImportCustomerName] = useState<string>('');
   const [importCustomerMsg, setImportCustomerMsg] = useState<string>('');
   const [statusBanner, setStatusBanner] = useState<{ tone: 'success' | 'info' | 'warning'; text: string } | null>(null);
@@ -586,12 +587,12 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
       } else if (data.importedCount > 0 || data.updatedCount > 0 || leadgenCount > 0) {
         setStatusBanner({
           tone: 'success',
-          text: `✓ Synced ${leadgenCount} Lead Form submission(s), ${data.importedCount} new DM(s), and ${data.updatedCount} updated conversation(s) across your 3 Facebook Pages! (${summaryText})`,
+          text: `✓ Synced ${leadgenCount} Lead Form submission(s), ${data.importedCount} new DM(s), and ${data.updatedCount} updated conversation(s) across your ${pages.length || 4} Facebook Pages! (${summaryText})`,
         });
       } else {
         setStatusBanner({
           tone: 'info',
-          text: `Checked all 3 Facebook Pages (Messenger + Lead Forms): ${summaryText || 'All caught up.'}`,
+          text: `Checked all ${pages.length || 4} Facebook Pages (Messenger + Lead Forms): ${summaryText || 'All caught up.'}`,
         });
       }
     } catch (err: any) {
@@ -722,7 +723,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
   };
 
   const handleNewSimulationThread = async (
-    pageSlotId: 'page_1' | 'page_2' | 'page_3',
+    pageSlotId: 'page_1' | 'page_2' | 'page_3' | 'page_4',
     presetQuestion: string,
     customerName: string,
     adSourceLabel?: string
@@ -821,6 +822,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
   const getPageBadgeColor = (slotId: string) => {
     if (slotId === 'page_1') return 'bg-blue-500/20 text-blue-300 border border-blue-500/30';
     if (slotId === 'page_2') return 'bg-purple-500/20 text-purple-300 border border-purple-500/30';
+    if (slotId === 'page_4') return 'bg-amber-500/20 text-amber-300 border border-amber-500/30';
     return 'bg-emerald-500/20 text-emerald-300 border border-emerald-500/30';
   };
 
@@ -845,7 +847,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
           <div>
             <div className="flex items-center gap-2 flex-wrap">
               <h1 className="text-base sm:text-lg font-black text-white tracking-tight">
-                Facebook Messenger AI Agent (3-Page Ad &amp; DM Monitor)
+                Facebook Messenger AI Agent ({pages.length || 4}-Page Ad &amp; DM Monitor)
               </h1>
               {(() => {
                 const invalidCount = pages.filter(
@@ -1003,14 +1005,14 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
               disabled={isDiagnosing}
               className="px-2.5 py-1.5 rounded-lg bg-slate-900/90 hover:bg-slate-800 border border-rose-400/30 text-rose-200 text-xs font-bold cursor-pointer"
             >
-              {isDiagnosing ? 'Testing...' : 'Re-Test All 3 Pages'}
+              {isDiagnosing ? 'Testing...' : `Re-Test All ${pages.length || 4} Pages`}
             </button>
           </div>
         </div>
       )}
 
-      {/* 3 Facebook Pages Status Strip */}
-      <div className="px-4 sm:px-6 py-2 bg-[#0A0F1A] border-b border-white/10 grid grid-cols-1 md:grid-cols-3 gap-2 shrink-0">
+      {/* 4 Facebook Pages Status Strip */}
+      <div className="px-4 sm:px-6 py-2 bg-[#0A0F1A] border-b border-white/10 grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-2 shrink-0">
         {pages.map((pg, idx) => {
           const hasErr = pg.tokenValid === false || Boolean(pg.tokenError);
           const isVerified = pg.tokenValid === true && !pg.tokenError;
@@ -1044,7 +1046,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                       title={pg.tokenError || 'Token rejected by Meta — click to reconnect in Page Setup'}
                       className="text-[10px] text-rose-300 hover:text-rose-200 font-mono truncate text-left underline decoration-dotted cursor-pointer block max-w-full"
                     >
-                      🔴 Token Error — Reconnect (ID: {pg.pageId})
+                      🔴 Token Error — Reconnect{pg.pageId ? ` (ID: ${pg.pageId})` : ''}
                     </button>
                   ) : isVerified ? (
                     <div
@@ -1056,7 +1058,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                     </div>
                   ) : pg.pageAccessToken ? (
                     <div className="text-[10px] text-amber-300 font-mono truncate">
-                      🟡 Token Saved — Click Re-Test (ID: {pg.pageId})
+                      🟡 Token Saved — Click Re-Test{pg.pageId ? ` (ID: ${pg.pageId})` : ''}
                     </div>
                   ) : (
                     <button
@@ -1064,7 +1066,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                       onClick={() => setPopupModal('WEBHOOK_SETUP')}
                       className="text-[10px] text-slate-400 hover:text-blue-300 font-mono truncate text-left underline cursor-pointer"
                     >
-                      ⚪ No Token — Open Page Setup
+                      ⚪ Paste Token in Page Setup
                     </button>
                   )}
                 </div>
@@ -1154,8 +1156,8 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
               )}
             </div>
 
-            {/* 3-Page Filter Pills: All | Page 1 | 833 Tidyups | Page 3 */}
-            <div className="grid grid-cols-4 gap-1 bg-slate-900 p-1 rounded-xl border border-white/10 text-[10px] font-extrabold">
+            {/* 4-Page Filter Pills: All | P1 | 833 | P3 | Booking */}
+            <div className="grid grid-cols-5 gap-1 bg-slate-900 p-1 rounded-xl border border-white/10 text-[10px] font-extrabold">
               <button
                 type="button"
                 onClick={() => {
@@ -1179,7 +1181,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                 }`}
                 title="TidyUps Cleaning Service Inc (Page 1)"
               >
-                Page 1 ({threads.filter((t) => t.pageSlotId === 'page_1').length})
+                P1 ({threads.filter((t) => t.pageSlotId === 'page_1').length})
               </button>
               <button
                 type="button"
@@ -1192,7 +1194,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                 }`}
                 title="833 Tidyups"
               >
-                833 Tidyups ({threads.filter((t) => t.pageSlotId === 'page_2').length})
+                833 ({threads.filter((t) => t.pageSlotId === 'page_2').length})
               </button>
               <button
                 type="button"
@@ -1205,7 +1207,20 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                 }`}
                 title="TidyUps Cleaning (Page 3)"
               >
-                Page 3 ({threads.filter((t) => t.pageSlotId === 'page_3').length})
+                P3 ({threads.filter((t) => t.pageSlotId === 'page_3').length})
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setPageFilter('page_4');
+                  setSearchQuery('');
+                }}
+                className={`py-1.5 rounded-lg truncate px-1 cursor-pointer ${
+                  pageFilter === 'page_4' && !searchQuery ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'
+                }`}
+                title="TidyUps Booking (fb.com/tidyupsbooking)"
+              >
+                Book ({threads.filter((t) => t.pageSlotId === 'page_4').length})
               </button>
             </div>
 
@@ -1224,12 +1239,13 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                 </div>
                 <select
                   value={importPageSlot}
-                  onChange={(e) => setImportPageSlot(e.target.value as 'page_1' | 'page_2' | 'page_3')}
+                  onChange={(e) => setImportPageSlot(e.target.value as 'page_1' | 'page_2' | 'page_3' | 'page_4')}
                   className="w-full px-2 py-1.5 rounded-lg bg-slate-950 border border-white/15 text-[11px] text-white font-bold"
                 >
                   <option value="page_1">Page 1: TidyUps Cleaning Service Inc</option>
-                  <option value="page_2">833 Tidyups</option>
+                  <option value="page_2">Page 2: 833 Tidyups</option>
                   <option value="page_3">Page 3: TidyUps Cleaning</option>
+                  <option value="page_4">Page 4: TidyUps Booking (fb.com/tidyupsbooking)</option>
                 </select>
                 <input
                   type="text"
@@ -1643,7 +1659,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
               </div>
               <div className="space-y-1">
                 <h3 className="text-base font-black text-white">
-                  All 3 Facebook Pages Are Connected &amp; Listening Live
+                  {pages.length || 4} Facebook Pages Configured &amp; Monitored
                 </h3>
                 <p className="text-xs text-slate-400 leading-relaxed">
                   Select any conversation on the left to read the thread, talk to the client on Messenger, or voice-fill their quote info!
@@ -1944,7 +1960,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                   <>
                     <Key className="w-4 h-4 text-blue-400" />
                     <h2 className="text-sm font-black text-white uppercase tracking-wider">
-                      3 Facebook Pages &amp; Webhook Setup
+                      {pages.length || 4} Facebook Pages &amp; Meta Developer Setup
                     </h2>
                   </>
                 )}
@@ -2207,27 +2223,29 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                     </div>
                   </div>
 
-                  <div className="p-2.5 rounded-xl bg-slate-950/90 border border-amber-500/30 text-[11px] text-slate-300 space-y-1">
+                  <div className="p-2.5 rounded-xl bg-slate-950/90 border border-amber-500/30 text-[11px] text-slate-300 space-y-1.5">
                     <div className="font-bold text-amber-300">
-                      How to generate valid Page Access Tokens (fixes Meta Error 190):
+                      Exact Steps Inside Meta Developer App (&ldquo;TidyUps Messenger AI&rdquo; • App ID: 997522660032668):
                     </div>
-                    <ol className="list-decimal list-inside space-y-0.5 text-slate-300">
+                    <ol className="list-decimal list-inside space-y-1 text-slate-300 leading-relaxed">
                       <li>
-                        Open Meta Business Settings → System Users (or Graph API Explorer for App{' '}
-                        <code className="text-blue-300">997522660032668</code>) and assign all 3
-                        Facebook Pages.
+                        In the left sidebar of <strong className="text-white">developers.facebook.com</strong>, click{' '}
+                        <strong className="text-white">Messenger → Messenger API Settings</strong> (or <strong className="text-white">API Setup</strong>).
                       </li>
                       <li>
-                        Grant permissions:{' '}
-                        <code className="text-emerald-300">
-                          pages_show_list, pages_messaging, pages_manage_metadata,
-                          pages_read_engagement, leads_retrieval, pages_manage_ads
-                        </code>
-                        .
+                        Under <strong className="text-white">1. Configure webhooks</strong>, click <strong className="text-white">Edit</strong>, paste the{' '}
+                        <strong className="text-emerald-300">Callback URL</strong> and <strong className="text-blue-300">Verify Token</strong> above, and click <strong className="text-white">Verify and save</strong>.
                       </li>
                       <li>
-                        Generate a <strong className="text-white">Page Access Token</strong> for
-                        each page below, paste it in, and click{' '}
+                        Under <strong className="text-white">2. Generate access tokens</strong>, click{' '}
+                        <strong className="text-white">Connect</strong> (or <strong className="text-white">Add or Remove Pages</strong>) → check <strong className="text-white">ALL 4 Facebook Pages</strong> (including <code className="text-amber-300">tidyupsbooking</code>) → approve all permissions → click <strong className="text-white">Save</strong>.
+                      </li>
+                      <li>
+                        Click <strong className="text-white">Add Subscriptions</strong> next to each page and check{' '}
+                        <code className="text-emerald-300">messages</code> &amp; <code className="text-emerald-300">messaging_postbacks</code>. Then in the left sidebar under <strong className="text-white">Webhooks → Page</strong>, subscribe to <code className="text-emerald-300">leadgen</code>.
+                      </li>
+                      <li>
+                        Click <strong className="text-white">Generate token</strong> next to each of your 4 pages, paste each token below (Page ID auto-fills automatically!), and click{' '}
                         <strong className="text-white">Save, Verify &amp; Subscribe</strong>.
                       </li>
                     </ol>
@@ -2249,9 +2267,22 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                       }`}
                     >
                       <div className="font-black text-white flex items-center justify-between gap-2 flex-wrap">
-                        <span>
-                          Page #{idx + 1}: {pg.pageName}
-                        </span>
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span>
+                            Page #{idx + 1}: {pg.pageName}
+                          </span>
+                          {pg.pageUrl && (
+                            <a
+                              href={pg.pageUrl}
+                              target="_blank"
+                              rel="noreferrer"
+                              className="text-[10px] font-semibold text-blue-300 hover:text-blue-200 underline inline-flex items-center gap-0.5"
+                            >
+                              <span>Open Page</span>
+                              <ExternalLink className="w-2.5 h-2.5" />
+                            </a>
+                          )}
+                        </div>
                         <div className="flex items-center gap-2">
                           {isVerified ? (
                             <span className="px-2 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-[10px] font-bold text-emerald-300">
@@ -2268,7 +2299,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                             </span>
                           )}
                           <span className="text-[10px] font-mono text-emerald-300">
-                            ID: {pg.pageId}
+                            ID: {pg.pageId || 'Auto-detects from Token'}
                           </span>
                         </div>
                       </div>
@@ -2307,7 +2338,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                     disabled={isDiagnosing || isSavingConfig}
                     className="px-4 py-2.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-white/15 text-amber-200 font-black text-xs cursor-pointer shrink-0"
                   >
-                    {isDiagnosing ? 'Testing...' : 'Test All 3 Tokens'}
+                    {isDiagnosing ? 'Testing...' : `Test All ${pages.length || 4} Tokens`}
                   </button>
                   <button
                     type="button"
@@ -2322,7 +2353,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                   >
                     {isSavingConfig
                       ? 'Verifying & Subscribing...'
-                      : 'Save, Verify & Subscribe All 3 Pages (Messenger + Lead Ads)'}
+                      : `Save, Verify & Subscribe All ${pages.length || 4} Pages (Messenger + Lead Ads)`}
                   </button>
                 </div>
               </div>
