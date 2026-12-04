@@ -13378,10 +13378,10 @@ const DEFAULT_FB_PAGES = [
   },
   {
     id: "page_4",
-    pageId: process.env.FB_PAGE_4_ID || "",
-    pageName: "TidyUps Booking (fb.com/tidyupsbooking)",
+    pageId: process.env.FB_PAGE_4_ID || "1493002037229104",
+    pageName: "BookMyCleaning / TidyUps Booking",
     pageUrl: "https://www.facebook.com/tidyupsbooking",
-    adCampaignLabel: "TidyUps Booking Page Ads & DMs",
+    adCampaignLabel: "BookMyCleaning & TidyUps Booking Ads & DMs",
     pageAccessToken: process.env.FACEBOOK_PAGE_4_BOOKING || process.env.FB_PAGE_4_TOKEN || "",
     secretEnvName: "FACEBOOK_PAGE_4_BOOKING",
     secretConnected: Boolean(process.env.FACEBOOK_PAGE_4_BOOKING || process.env.FB_PAGE_4_TOKEN),
@@ -13577,9 +13577,13 @@ function ensureFbStoreInitialized(store: any) {
         if (
           !existing.pageName ||
           existing.pageName.includes("BookMyCleaning YEG Move-Out") ||
-          (defPage.id === "page_2" && existing.pageName !== "833 Tidyups")
+          (defPage.id === "page_2" && existing.pageName !== "833 Tidyups") ||
+          (defPage.id === "page_4" && existing.pageName === "TidyUps Booking (fb.com/tidyupsbooking)")
         ) {
           existing.pageName = defPage.pageName;
+        }
+        if (defPage.pageUrl && !existing.pageUrl) {
+          existing.pageUrl = defPage.pageUrl;
         }
         if (!existing.pageAccessToken && defPage.pageAccessToken) {
           existing.pageAccessToken = defPage.pageAccessToken;
@@ -14631,33 +14635,90 @@ async function verifyAndSubscribeFacebookPage(pg: any): Promise<{
   let leadFormsAccessible = false;
   let leadFormsCount = 0;
 
+  let activeToken = token;
   try {
     const meRes = await fetch(
-      `https://graph.facebook.com/${META_GRAPH_VERSION}/me?fields=id,name&access_token=${encodeURIComponent(token)}`
+      `https://graph.facebook.com/${META_GRAPH_VERSION}/me?fields=id,name,category&access_token=${encodeURIComponent(activeToken)}`
     );
-    const meData: any = await meRes.json();
-    if (meData?.error) {
+    let meData: any = await meRes.json();
+
+    // Detect if user accidentally pasted a User Access Token instead of a Page Access Token
+    if (
+      meData?.error &&
+      String(meData.error.message || "").toLowerCase().includes("node type (user)")
+    ) {
+      // Try auto-exchanging via /me/accounts to grab the real Page Access Token!
+      const acctRes = await fetch(
+        `https://graph.facebook.com/${META_GRAPH_VERSION}/me/accounts?fields=id,name,access_token&limit=50&access_token=${encodeURIComponent(activeToken)}`
+      );
+      const acctData: any = await acctRes.json().catch(() => null);
+      const accounts = Array.isArray(acctData?.data) ? acctData.data : [];
+      const targetId = String(pg?.pageId || "").trim();
+      const targetName = String(pg?.pageName || "").toLowerCase();
+      const matchedAcct =
+        accounts.find((a: any) => targetId && String(a.id) === targetId) ||
+        accounts.find((a: any) => {
+          const n = String(a.name || "").toLowerCase();
+          return (
+            (targetName.includes("bookmycleaning") && n.includes("bookmycleaning")) ||
+            (targetName.includes("tidyupsbooking") && n.includes("booking")) ||
+            (targetName.includes("833") && n.includes("833")) ||
+            (n && targetName.includes(n))
+          );
+        });
+
+      if (matchedAcct?.access_token) {
+        activeToken = String(matchedAcct.access_token).trim();
+        pg.pageAccessToken = activeToken;
+        meData = { id: matchedAcct.id, name: matchedAcct.name, category: "Page" };
+      } else {
+        tokenValid = false;
+        const foundNames = accounts.map((a: any) => `${a.name} (${a.id})`).join(", ");
+        tokenError = foundNames
+          ? `You pasted a User Token instead of a Page Token. Pages found on this token: ${foundNames}. In Meta Messenger API Settings → Generate access tokens, click "Generate" directly next to the specific Facebook Page.`
+          : `You pasted a User Access Token instead of a Page Access Token (and no Pages were accessible on it). In Meta Messenger API Settings → Generate access tokens, connect the Page and click "Generate" directly next to that Page.`;
+      }
+    }
+
+    if (meData?.error && !tokenError) {
       tokenValid = false;
       tokenError = `Meta Error ${meData.error.code || ""}: ${meData.error.message || "Invalid/Expired Page Access Token"}`.trim();
-    } else if (meData?.id) {
+    } else if (meData?.id && !tokenError) {
       tokenValid = true;
       pg.pageId = String(meData.id);
       if (meData.name) pg.pageName = String(meData.name);
 
-      // Subscribe page to BOTH Messenger (messages, messaging_postbacks) AND Lead Ads (leadgen)
+      // Subscribe page to Messenger + Lead Ads; if leadgen lacks pages_manage_ads, fall back to Messenger fields so bot replies always work!
       const subRes = await fetch(
         `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(
           pg.pageId
         )}/subscribed_apps?subscribed_fields=messages,messaging_postbacks,leadgen&access_token=${encodeURIComponent(
-          token
+          activeToken
         )}`,
         { method: "POST" }
       );
       const subData: any = await subRes.json();
       if (subData?.success) {
         webhookSubscribed = true;
-      } else if (subData?.error) {
-        webhookSubscribeError = `Meta Subscribe Error ${subData.error.code || ""}: ${subData.error.message || ""}`.trim();
+      } else {
+        // Fallback: subscribe Messenger events alone
+        const msgSubRes = await fetch(
+          `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(
+            pg.pageId
+          )}/subscribed_apps?subscribed_fields=messages,messaging_postbacks&access_token=${encodeURIComponent(
+            activeToken
+          )}`,
+          { method: "POST" }
+        );
+        const msgSubData: any = await msgSubRes.json().catch(() => null);
+        if (msgSubData?.success) {
+          webhookSubscribed = true;
+          if (subData?.error) {
+            webhookSubscribeError = `Messenger subscribed! (Leadgen skipped: ${subData.error.message || "needs pages_manage_ads"})`;
+          }
+        } else if (subData?.error) {
+          webhookSubscribeError = `Meta Subscribe Error ${subData.error.code || ""}: ${subData.error.message || ""}`.trim();
+        }
       }
 
       // Check conversations & leadgen_forms permissions
@@ -14665,14 +14726,14 @@ async function verifyAndSubscribeFacebookPage(pg: any): Promise<{
         fetch(
           `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(
             pg.pageId
-          )}/conversations?limit=1&access_token=${encodeURIComponent(token)}`
+          )}/conversations?limit=1&access_token=${encodeURIComponent(activeToken)}`
         )
           .then((r) => r.json())
           .catch(() => ({ error: { message: "Network error" } })),
         fetch(
           `https://graph.facebook.com/${META_GRAPH_VERSION}/${encodeURIComponent(
             pg.pageId
-          )}/leadgen_forms?fields=id,name&limit=10&access_token=${encodeURIComponent(token)}`
+          )}/leadgen_forms?fields=id,name&limit=10&access_token=${encodeURIComponent(activeToken)}`
         )
           .then((r) => r.json())
           .catch(() => ({ error: { message: "Network error" } })),

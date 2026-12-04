@@ -187,6 +187,11 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
   const [statusBanner, setStatusBanner] = useState<{ tone: 'success' | 'info' | 'warning'; text: string } | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
   const [isDiagnosing, setIsDiagnosing] = useState<boolean>(false);
+  const [visibleTokens, setVisibleTokens] = useState<Record<string, boolean>>({});
+  const popupModalRef = useRef<'NONE' | 'TWEAK_AI' | 'WEBHOOK_SETUP'>('NONE');
+  useEffect(() => {
+    popupModalRef.current = popupModal;
+  }, [popupModal]);
 
   // Microphone Voice Dictation State (for both Lead Info & Sync and Messenger Chat Box)
   const [voiceMode, setVoiceMode] = useState<'NONE' | 'LEAD_INFO' | 'CHAT_MESSAGE'>('NONE');
@@ -198,13 +203,16 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
   const webhookUrl = 'https://app.tidyupscleaning.com/api/facebook/webhook';
   const externalIntakeUrl = 'https://app.tidyupscleaning.com/api/facebook/lead-intake';
 
-  const loadMessengerState = useCallback(async () => {
+  const loadMessengerState = useCallback(async (forcePagesSync = false) => {
     try {
       const res = await fetch(`/api/facebook/state?project=${projectId}`);
       if (!res.ok) return;
       const data = await res.json();
-      if (data.pages) setPages(data.pages);
-      if (data.botSettings) setBotSettings(data.botSettings);
+      // CRITICAL: Never overwrite pages or botSettings while the user is editing inside Page Setup or Tweak AI!
+      if (forcePagesSync || popupModalRef.current === 'NONE') {
+        if (data.pages) setPages(data.pages);
+        if (data.botSettings) setBotSettings(data.botSettings);
+      }
       if (Array.isArray(data.notifications)) setNotifications(data.notifications);
       if (Array.isArray(data.threads)) {
         setThreads(data.threads);
@@ -222,7 +230,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
   }, [projectId]);
 
   useEffect(() => {
-    loadMessengerState();
+    loadMessengerState(true);
     // Automatically pull any brand-new Facebook Messenger conversations (such as Donna Noel on 833 Tidyups) on open
     fetch(`/api/facebook/sync-existing?project=${projectId}`, {
       method: 'POST',
@@ -231,7 +239,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
       .then((r) => (r.ok ? r.json() : null))
       .then((data) => {
         if (data?.success) {
-          if (Array.isArray(data.pages)) setPages(data.pages);
+          if (Array.isArray(data.pages) && popupModalRef.current === 'NONE') setPages(data.pages);
           if (Array.isArray(data.threads)) {
             setThreads(data.threads);
             setSelectedThreadId((prev) => {
@@ -250,7 +258,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
       .catch(() => {});
 
     const pollTimer = setInterval(() => {
-      loadMessengerState();
+      loadMessengerState(false);
     }, 8000);
     return () => clearInterval(pollTimer);
   }, [loadMessengerState, projectId]);
@@ -1137,7 +1145,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                 </button>
                 <button
                   type="button"
-                  onClick={loadMessengerState}
+                  onClick={() => loadMessengerState(true)}
                   className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 cursor-pointer"
                   title="Refresh threads"
                 >
@@ -1230,7 +1238,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                 className={`py-1.5 rounded-lg truncate px-1 cursor-pointer ${
                   pageFilter === 'page_4' && !searchQuery ? 'bg-amber-600 text-white' : 'text-slate-400 hover:text-white'
                 }`}
-                title="TidyUps Booking (fb.com/tidyupsbooking)"
+                title="BookMyCleaning / TidyUps Booking (ID: 1493002037229104)"
               >
                 Book ({threads.filter((t) => t.pageSlotId === 'page_4').length})
               </button>
@@ -1257,7 +1265,7 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                   <option value="page_1">Page 1: TidyUps Cleaning Service Inc</option>
                   <option value="page_2">Page 2: 833 Tidyups</option>
                   <option value="page_3">Page 3: TidyUps Cleaning</option>
-                  <option value="page_4">Page 4: TidyUps Booking (fb.com/tidyupsbooking)</option>
+                  <option value="page_4">Page 4: BookMyCleaning / TidyUps Booking (1493002037229104)</option>
                 </select>
                 <input
                   type="text"
@@ -2349,20 +2357,40 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                           </span>
                         </div>
                       </div>
-                      <input
-                        type="password"
-                        value={pg.pageAccessToken}
-                        onChange={(e) => {
-                          const next = pages.map((p) =>
-                            p.id === pg.id
-                              ? { ...p, pageAccessToken: e.target.value, tokenError: '', tokenValid: undefined }
-                              : p
-                          );
-                          setPages(next);
-                        }}
-                        placeholder="Paste fresh Meta Page Access Token (EAA...)..."
-                        className="w-full px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/15 text-white font-mono text-[11px]"
-                      />
+                      <div className="flex items-center gap-1.5">
+                        <input
+                          type={visibleTokens[pg.id] ? 'text' : 'password'}
+                          value={pg.pageAccessToken}
+                          onChange={(e) => {
+                            const val = e.target.value.trim();
+                            const next = pages.map((p) =>
+                              p.id === pg.id
+                                ? { ...p, pageAccessToken: val, tokenError: '', tokenValid: undefined }
+                                : p
+                            );
+                            setPages(next);
+                          }}
+                          placeholder="Paste fresh Meta Page Access Token (EAA...)..."
+                          className="flex-1 px-2.5 py-1.5 rounded-lg bg-slate-950 border border-white/15 text-white font-mono text-[11px]"
+                        />
+                        <button
+                          type="button"
+                          onClick={() =>
+                            setVisibleTokens((prev) => ({ ...prev, [pg.id]: !prev[pg.id] }))
+                          }
+                          className="px-2 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-200 text-[10px] font-bold cursor-pointer shrink-0"
+                        >
+                          {visibleTokens[pg.id] ? 'Hide' : 'Show'}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={isSavingConfig || !pg.pageAccessToken.trim()}
+                          onClick={() => handleSaveConfig(pages, botSettings)}
+                          className="px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 disabled:opacity-40 text-white text-[10px] font-black cursor-pointer shrink-0"
+                        >
+                          {isSavingConfig ? 'Checking...' : 'Verify & Save'}
+                        </button>
+                      </div>
                       {pg.tokenError && (
                         <div className="text-[11px] text-rose-300 bg-rose-950/60 border border-rose-500/30 rounded-lg px-2.5 py-1.5">
                           {pg.tokenError}
@@ -2376,6 +2404,28 @@ export const FacebookMessengerAiView: React.FC<FacebookMessengerAiViewProps> = (
                     </div>
                   );
                 })}
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    const nextNum = pages.length + 1;
+                    setPages([
+                      ...pages,
+                      {
+                        id: `page_${nextNum}`,
+                        pageId: '',
+                        pageName: `Facebook Page #${nextNum} (Auto-detects name from Token)`,
+                        adCampaignLabel: 'Facebook Page Ads & Messenger',
+                        pageAccessToken: '',
+                        autoReplyEnabled: true,
+                      },
+                    ]);
+                  }}
+                  className="w-full py-2 px-3 rounded-xl bg-slate-900 hover:bg-slate-800 border border-dashed border-white/20 text-slate-300 hover:text-white font-bold text-xs flex items-center justify-center gap-1.5 cursor-pointer"
+                >
+                  <Plus className="w-3.5 h-3.5" />
+                  <span>Add Another Facebook Page (e.g., BookMyCleaning)</span>
+                </button>
 
                 <div className="flex items-center gap-2">
                   <button
